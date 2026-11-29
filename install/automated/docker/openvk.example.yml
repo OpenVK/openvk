@@ -182,6 +182,7 @@ openvk:
                 - name: "@left_menu_donate"
                   url: "/donate"
         about:
+            showAdmins: true
             links:
                 - name: "Link caption"
                   url: "https://example.org/"

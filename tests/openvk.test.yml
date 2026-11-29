@@ -173,6 +173,7 @@ openvk:
         menu:
             links: []
         about:
+            showAdmins: true
             links: []
         adPoster:
             enable: false
