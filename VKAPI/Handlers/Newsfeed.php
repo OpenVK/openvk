@@ -734,6 +734,7 @@ final class Newsfeed extends VKAPIRequestHandler
             ->table("comments")
             ->select("target, created, owner")
             ->where("model", "openvk\\Web\\Models\\Entities\\Post")
+            ->where(Feed::hasVisibleCommentTarget())
             ->where("deleted", 0);
 
         if ($start_time > 0) {

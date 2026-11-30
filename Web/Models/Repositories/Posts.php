@@ -6,6 +6,7 @@ namespace openvk\Web\Models\Repositories;
 
 use openvk\Web\Models\Entities\Post;
 use openvk\Web\Models\Entities\User;
+use openvk\Web\Models\Search\Feed;
 use Nette\Database\Table\{ActiveRow, Selection};
 use Chandler\Database\DatabaseConnection;
 
@@ -138,6 +139,7 @@ class Posts
         $hashtag = "#$hashtag";
         $sel = $this->posts
                     ->where("MATCH (content) AGAINST (? IN BOOLEAN MODE)", "+$hashtag")
+                    ->where(Feed::hasUnbannedPostAuthor())
                     ->where("deleted", 0)
                     ->where("archived", 0)
                     ->order("created DESC")
@@ -154,6 +156,7 @@ class Posts
         $hashtag = "#$hashtag";
         $sel = $this->posts
                     ->where("content LIKE ?", "%$hashtag%")
+                    ->where(Feed::hasUnbannedPostAuthor())
                     ->where("deleted", 0)
                     ->where("archived", 0)
                     ->where("suggested", 0);
