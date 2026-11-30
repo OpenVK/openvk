@@ -63,10 +63,21 @@ class Comment extends Post
             return false;
         }
 
-        return $this->getOwner()->getRealId() == $user->getRealId() ||
-               $this->getTarget()->getOwner()->getRealId() == $user->getRealId() ||
-               $this->getTarget() instanceof Post && $this->getTarget()->getTargetWall() < 0 && (new Clubs())->get(abs($this->getTarget()->getTargetWall()))->canBeModifiedBy($user) ||
-               ($this->getTarget() instanceof Topic || $this->getTarget() instanceof Playlist) && $this->getTarget()->canBeModifiedBy($user);
+        if ($this->getOwner()->getRealId() === $user->getRealId()) {
+            return true;
+        }
+
+        $target = $this->getTarget();
+        if ($target instanceof Post) {
+            if ($target->getTargetWall() < 0) {
+                return $target->getWallOwner()?->canBeModifiedBy($user) ?? false;
+            }
+
+            return $target->getTargetWall() === $user->getRealId();
+        }
+
+        return $target?->getOwner()->getRealId() === $user->getRealId() ||
+               ($target instanceof Topic || $target instanceof Playlist) && $target->canBeModifiedBy($user);
     }
 
     public function toVkApiStruct(?User $user = null, bool $need_likes = false, bool $extended = false, ?Note $note = null): object
