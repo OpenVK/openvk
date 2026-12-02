@@ -158,7 +158,7 @@
                                                                     <td><span class="nobold">{_registration_date}: </span></td>
                                                                     <td>{$dat->getRegistrationTime()}</td>
                                                                 </tr>
-                                                                {if !empty($dat->getDescription())}
+                                                                {if !is_empty_str($dat->getDescription())}
                                                                 <tr>
                                                                     <td>
                                                                         <span class="nobold">{_description}:</span>
@@ -236,7 +236,7 @@
 
                                                     <table class="ugc-table">
                                                         <tbody>
-                                                            {if !empty($dat->getDescription())}
+                                                            {if !is_empty_str($dat->getDescription())}
                                                                 <tr>
                                                                     <td>
                                                                         <span class="nobold">{_description}:</span>
@@ -295,7 +295,7 @@
 
                                                     <table class="ugc-table">
                                                         <tbody>
-                                                            {if !empty($dat->getDescription())}
+                                                            {if !is_empty_str($dat->getDescription())}
                                                                 <tr>
                                                                     <td>
                                                                         <span class="nobold">{_description}:</span>

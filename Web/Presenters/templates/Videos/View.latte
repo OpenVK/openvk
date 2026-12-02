@@ -10,7 +10,7 @@
     <meta property="og:title" content="{$video->getName()} — {$instance_name}" />
     <meta property="og:url" content="{$baseUrl}/video{$video->getPrettyId()}" />
     <meta n:if="!empty($thumbUrl)" property="og:image" content="{$thumbUrl}" />
-    <meta n:if="!empty($vidDescTrimmed)" property="og:description" content="{$vidDescTrimmed}" />
+    <meta n:if="!is_empty_str($vidDescTrimmed)" property="og:description" content="{$vidDescTrimmed}" />
     <meta property="og:type" content="video.other" />
     <meta n:if="$video->getType() === 0" property="og:video" content="{$video->getURL()}" />
     <meta n:if="!is_null($vidDims) && $video->getType() === 0" property="og:video:width" content="{$vidDims[0]}" />
@@ -49,7 +49,7 @@
         <div class='ovk-vid-details'>
             <div class='media-page-wrapper-description'>
                 <p><b>{$video->getName()}</b></p>
-                <p n:if='!empty($video->getDescription())'>{$video->getDescription()}</p>
+                <p n:if='!is_empty_str($video->getDescription())'>{$video->getDescription()}</p>
                 <div class='upload_time'>
                     {_info_upload_date}: {$video->getPublicationTime()}
                     {if isset($thisUser)}
