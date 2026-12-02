@@ -67,6 +67,11 @@ function ovkGetQuirk(string $quirk): int
     return !is_null($v = $quirks[$quirk]) ? (int) $v : 0;
 }
 
+function is_empty_str(mixed $value): bool
+{
+    return $value === null || $value === "";
+}
+
 function ovk_proc_strtr(string $string, int $length = 0): string
 {
     $newString = iconv_substr($string, 0, $length);

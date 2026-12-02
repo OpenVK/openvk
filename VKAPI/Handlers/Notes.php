@@ -18,7 +18,7 @@ final class Notes extends VKAPIRequestHandler
         $this->requireUser();
         $this->willExecuteWriteAction();
 
-        if (empty($title)) {
+        if (is_empty_str($title)) {
             $this->fail(100, "Required parameter 'title' missing.");
         }
 
@@ -40,7 +40,7 @@ final class Notes extends VKAPIRequestHandler
         $this->requireUser();
         $this->willExecuteWriteAction();
 
-        if (empty($message)) {
+        if (is_empty_str($message)) {
             $this->fail(100, "Required parameter 'message' missing.");
         }
 
@@ -87,7 +87,7 @@ final class Notes extends VKAPIRequestHandler
 
     public function addComment(int $note_id, int $owner_id, string $message = "", string $text = "", string $attachments = "")
     {
-        $msg = !empty($message) ? $message : $text;
+        $msg = !is_empty_str($message) ? $message : $text;
         return $this->createComment($note_id, $owner_id, $msg, $attachments);
     }
 
@@ -134,8 +134,8 @@ final class Notes extends VKAPIRequestHandler
             $this->fail(15, "Access denied");
         }
 
-        !empty($title) ? $note->setName($title) : null;
-        !empty($text) ? $note->setSource($text) : null;
+        !is_empty_str($title) ? $note->setName($title) : null;
+        !is_empty_str($text) ? $note->setSource($text) : null;
 
         if ($comment_privacy != -1) {
             $note->setCommentPrivacy($comment_privacy == 0);

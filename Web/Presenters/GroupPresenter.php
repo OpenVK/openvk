@@ -66,10 +66,10 @@ final class GroupPresenter extends OpenVKPresenter
         $this->willExecuteWriteAction();
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (!empty($this->postParam("name")) && mb_strlen(trim($this->postParam("name"))) > 0) {
+            if (!is_empty_str($this->postParam("name")) && mb_strlen(trim($this->postParam("name"))) > 0) {
                 $club = new Club();
                 $club->setName($this->postParam("name"));
-                $club->setAbout(empty($this->postParam("about")) ? null : $this->postParam("about"));
+                $club->setAbout(is_empty_str($this->postParam("about")) ? null : $this->postParam("about"));
                 $club->setOwner($this->user->id);
 
                 if (\openvk\Web\Util\EventRateLimiter::i()->tryToLimit($this->user->identity, "groups.create")) {
@@ -101,12 +101,12 @@ final class GroupPresenter extends OpenVKPresenter
         $this->willExecuteWriteAction();
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (!empty($this->postParam("name")) && mb_strlen(trim($this->postParam("name"))) > 0 &&
+            if (!is_empty_str($this->postParam("name")) && mb_strlen(trim($this->postParam("name"))) > 0 &&
                 !empty($this->postParam("start_date")) && mb_strlen(trim($this->postParam("start_date"))) > 0 &&
                 !empty($this->postParam("start_time")) && mb_strlen(trim($this->postParam("start_time"))) > 0) {
                 $club = new Club();
                 $club->setName($this->postParam("name"));
-                $club->setAbout(empty($this->postParam("about")) ? null : $this->postParam("about"));
+                $club->setAbout(is_empty_str($this->postParam("about")) ? null : $this->postParam("about"));
                 $club->setOwner($this->user->id);
                 $club->setType(2);
 
@@ -400,8 +400,8 @@ final class GroupPresenter extends OpenVKPresenter
                 $this->flashFail("err", tr("error"), tr("error_shorturl_incorrect"));
             }
 
-            $club->setName((empty($this->postParam("name")) || mb_strlen(trim($this->postParam("name"))) === 0) ? $club->getName() : $this->postParam("name"));
-            $club->setAbout(empty($this->postParam("about")) ? null : $this->postParam("about"));
+            $club->setName((is_empty_str($this->postParam("name")) || mb_strlen(trim($this->postParam("name"))) === 0) ? $club->getName() : $this->postParam("name"));
+            $club->setAbout(is_empty_str($this->postParam("about")) ? null : $this->postParam("about"));
             try {
                 $club->setWall(empty($this->postParam("wall")) ? 0 : (int) $this->postParam("wall"));
             } catch (\Exception $e) {
