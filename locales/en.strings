@@ -99,7 +99,7 @@
 "send" = "Send";
 
 "years_zero" = "0 years old";
-"years_one" = "1 year old";
+"years_one" = "$1 year old";
 "years_other" = "$1 years old";
 
 "show_my_birthday" = "Show my birthday";
