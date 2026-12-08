@@ -769,7 +769,7 @@ final class Wall extends VKAPIRequestHandler
             $post->setCreated(time());
             $post->setFlags($flags);
 
-            if (!empty($message) && iconv_strlen($message) > 0) {
+            if (!is_empty_str($message) && iconv_strlen($message) > 0) {
                 $post->setContent($message);
             }
 
@@ -813,7 +813,7 @@ final class Wall extends VKAPIRequestHandler
             }
         }
 
-        if ((empty($message) && (empty($attachments) || sizeof($final_attachments) < 1))) {
+        if ((is_empty_str($message) && (empty($attachments) || sizeof($final_attachments) < 1))) {
             $this->fail(100, "Required parameter 'message' missing.");
         }
 
@@ -1267,7 +1267,7 @@ final class Wall extends VKAPIRequestHandler
             $message = "";
         }
 
-        if (empty($message) && (empty($attachments) || sizeof($final_attachments) < 1) && $sticker_id <= 0) {
+        if (is_empty_str($message) && (empty($attachments) || sizeof($final_attachments) < 1) && $sticker_id <= 0) {
             $this->fail(100, "Required parameter 'message' missing.");
         }
 
@@ -1332,7 +1332,7 @@ final class Wall extends VKAPIRequestHandler
         int $from_group = 0,
         int $sticker_id = 0
     ) {
-        $msg = !empty($text) ? $text : $message;
+        $msg = !is_empty_str($text) ? $text : $message;
         $replyTo = $reply_to_cid ?: ($reply_to_comment ?: null);
         return $this->createComment($owner_id, $post_id, $msg, $from_group, $attachments, $replyTo, $sticker_id);
     }
@@ -1401,7 +1401,7 @@ final class Wall extends VKAPIRequestHandler
             }
         }
 
-        if (empty($message) && sizeof($final_attachments) < 1) {
+        if (is_empty_str($message) && sizeof($final_attachments) < 1) {
             $this->fail(-66, "Post will be empty, don't saving.");
         }
 
@@ -1415,7 +1415,7 @@ final class Wall extends VKAPIRequestHandler
             $this->fail(7, "Access to editing denied");
         }
 
-        if (!empty($message) || (empty($message) && sizeof($final_attachments) > 0)) {
+        if (!is_empty_str($message) || (is_empty_str($message) && sizeof($final_attachments) > 0)) {
             $post->setContent($message);
         }
 
@@ -1481,7 +1481,7 @@ final class Wall extends VKAPIRequestHandler
             }
         }
 
-        if (empty($message) && sizeof($final_attachments) < 1) {
+        if (is_empty_str($message) && sizeof($final_attachments) < 1) {
             $this->fail(100, "Required parameter 'message' missing.");
         }
 
@@ -1493,7 +1493,7 @@ final class Wall extends VKAPIRequestHandler
             $this->fail(15, "Access to editing comment denied");
         }
 
-        if (!empty($message) || (empty($message) && sizeof($final_attachments) > 0)) {
+        if (!is_empty_str($message) || (is_empty_str($message) && sizeof($final_attachments) > 0)) {
             $comment->setContent($message);
         }
 

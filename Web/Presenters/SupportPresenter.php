@@ -85,7 +85,7 @@ final class SupportPresenter extends OpenVKPresenter
                 $this->flashFail("err", tr("not_enough_permissions"), tr("not_enough_permissions_comment"));
             }
 
-            if (!empty($this->postParam("name")) && !empty($this->postParam("text"))) {
+            if (!is_empty_str($this->postParam("name")) && !is_empty_str($this->postParam("text"))) {
                 $this->willExecuteWriteAction();
 
                 $ticket = new Ticket();
@@ -193,7 +193,7 @@ final class SupportPresenter extends OpenVKPresenter
         }
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (!empty($this->postParam("text"))) {
+            if (!is_empty_str($this->postParam("text"))) {
                 $ticket->setType(0);
                 $ticket->save();
 
@@ -253,7 +253,7 @@ final class SupportPresenter extends OpenVKPresenter
 
             $helpdeskChat = OPENVK_ROOT_CONF["openvk"]["credentials"]["telegram"]["helpdeskChat"];
 
-            if (!empty($this->postParam("text")) && !empty($this->postParam("status"))) {
+            if (!is_empty_str($this->postParam("text")) && !is_empty_str($this->postParam("status"))) {
                 $status = $this->postParam("status");
                 $ticket->setType($status);
                 $ticket->save();
@@ -289,7 +289,7 @@ final class SupportPresenter extends OpenVKPresenter
                     $telegramText .= "Агент: <a href='$serverUrl'>{$this->user->identity->getFullName()}</a>\n";
                     Telegram::send($helpdeskChat, $telegramText);
                 }
-            } elseif (empty($this->postParam("text"))) {
+            } elseif (is_empty_str($this->postParam("text"))) {
                 $status = $this->postParam("status");
                 $ticket->setType($status);
                 $ticket->save();

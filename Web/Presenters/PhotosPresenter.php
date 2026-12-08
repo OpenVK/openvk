@@ -84,7 +84,7 @@ final class PhotosPresenter extends OpenVKPresenter
         }
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (empty($this->postParam("name")) || mb_strlen(trim($this->postParam("name"))) === 0) {
+            if (is_empty_str($this->postParam("name")) || mb_strlen(trim($this->postParam("name"))) === 0) {
                 $this->flashFail("err", tr("error"), tr("error_segmentation"));
             } elseif (strlen($this->postParam("name")) > 36) {
                 $this->flashFail("err", tr("error"), tr("error_data_too_big", "name", 36, "bytes"));
@@ -127,8 +127,8 @@ final class PhotosPresenter extends OpenVKPresenter
                 $this->flashFail("err", tr("error"), tr("error_data_too_big", "name", 36, "bytes"));
             }
 
-            $album->setName((empty($this->postParam("name")) || mb_strlen(trim($this->postParam("name"))) === 0) ? $album->getName() : $this->postParam("name"));
-            $album->setDescription(empty($this->postParam("desc")) ? null : $this->postParam("desc"));
+            $album->setName((is_empty_str($this->postParam("name")) || mb_strlen(trim($this->postParam("name"))) === 0) ? $album->getName() : $this->postParam("name"));
+            $album->setDescription(is_empty_str($this->postParam("desc")) ? null : $this->postParam("desc"));
             $album->setEdited(time());
             $album->save();
 
@@ -317,7 +317,7 @@ final class PhotosPresenter extends OpenVKPresenter
         }
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            $photo->setDescription(empty($this->postParam("desc")) ? null : $this->postParam("desc"));
+            $photo->setDescription(is_empty_str($this->postParam("desc")) ? null : $this->postParam("desc"));
             $photo->save();
 
             $this->flash("succ", tr("changes_saved"), tr("new_description_will_appear"));

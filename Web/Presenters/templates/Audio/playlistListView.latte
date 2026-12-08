@@ -8,7 +8,7 @@
             <span class="playlistName noOverflow">
                 {$playlist->getName()}
             </span>
-            <span n:if='!empty($playlist->getDescription())' class="playlistDesc noOverflow">
+            <span n:if='!is_empty_str($playlist->getDescription())' class="playlistDesc noOverflow">
                 {$playlist->getDescription()}
             </span>
         </div>

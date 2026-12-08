@@ -251,8 +251,8 @@ final class Groups extends VKAPIRequestHandler
             $this->fail(103, "Invalid screen_name");
         }
 
-        !empty($title) ? $club->setName($title) : null;
-        !empty($description) ? $club->setAbout($description) : null;
+        !is_empty_str($title) ? $club->setName($title) : null;
+        !is_empty_str($description) ? $club->setAbout($description) : null;
         !empty($screen_name) ? $club->setShortcode($screen_name) : null;
         !empty($website) ? $club->setWebsite((!parse_url($website, PHP_URL_SCHEME) ? "https://" : "") . $website) : null;
 

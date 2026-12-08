@@ -110,7 +110,7 @@ final class VideosPresenter extends OpenVKPresenter
             $is_ajax = (int) ($this->postParam('ajax') ?? '0') == 1;
             $is_from_messenger = (int) ($this->postParam("is_from_messenger") ?? "0") == 1;
 
-            if (!empty($this->postParam("name"))) {
+            if (!is_empty_str($this->postParam("name"))) {
                 $video = new Video();
                 $video->setOwner($this->user->id);
 
@@ -184,8 +184,8 @@ final class VideosPresenter extends OpenVKPresenter
         }
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            $video->setName(empty($this->postParam("name")) ? null : $this->postParam("name"));
-            $video->setDescription(empty($this->postParam("desc")) ? null : $this->postParam("desc"));
+            $video->setName(is_empty_str($this->postParam("name")) ? $video->getName() : $this->postParam("name"));
+            $video->setDescription(is_empty_str($this->postParam("desc")) ? null : $this->postParam("desc"));
             $video->makeNotUnlisted();
             $video->save();
 

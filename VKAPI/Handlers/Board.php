@@ -50,7 +50,7 @@ final class Board extends VKAPIRequestHandler
         $topic->save();
 
         try {
-            if (!empty($text)) {
+            if (!is_empty_str($text)) {
                 $comment = new Comment();
                 $comment->setOwner($this->getUser()->getId());
                 $comment->setModel(get_class($topic));
@@ -179,7 +179,7 @@ final class Board extends VKAPIRequestHandler
             $message = "";
         }
 
-        if (empty($message) && empty($attachments) && $sticker_id <= 0) {
+        if (is_empty_str($message) && empty($attachments) && $sticker_id <= 0) {
             $this->fail(100, "Required parameter 'message' missing.");
         }
 
