@@ -3149,3 +3149,7 @@
 "deleted_one" = "видалений";
 "deleted_other" = "видалених";
 "contact_info" = "Контакт";
+"clubs_sumbit_request" = "Надіслати запит";
+"clubs_cancel_request" = "Скасувати запит";
+"group_type_open_title" = "Відкрита";
+"group_type_closed_title" = "Закрита";
