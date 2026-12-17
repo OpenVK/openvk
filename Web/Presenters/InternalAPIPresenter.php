@@ -100,7 +100,7 @@ final class InternalAPIPresenter extends OpenVKPresenter
         if (is_numeric($this->postParam("timezone", false))) {
             $postTZ = intval($this->postParam("timezone", false));
             if ($postTZ != $sessionOffset || $sessionOffset == null) {
-                Session::i()->set("_timezoneOffset", $postTZ ? $postTZ : 3 * MINUTE);
+                Session::i()->set("_timezoneOffset", $postTZ);
                 $this->returnJson([
                     "success" => 1, # If it's new value
                 ]);
