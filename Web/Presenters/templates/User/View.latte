@@ -19,7 +19,7 @@
     <meta property="og:last_name" content="{$user->getLastName()}" />
     <meta n:if="!is_null($user->getShortcode())" property="og:username" content="{$user->getShortcode()}" />
     <meta property="og:gender" content="{($user->isFemale() ? 'fe' : '')}male" />
-    <meta n:if="!empty($ogDescriptionTrimmed)" property="og:description" content="{$ogDescriptionTrimmed}" />
+    <meta n:if="!is_empty_str($ogDescriptionTrimmed)" property="og:description" content="{$ogDescriptionTrimmed}" />
     <meta name="twitter:title" content="{$user->getCanonicalName()} — {$instance_name}" />
     <meta name="twitter:image" content="{$avatarUrl}" />
 

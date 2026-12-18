@@ -150,7 +150,7 @@ class Note extends Postable
         }
 
         $cached = $this->getRecord()->cached_content;
-        if (!$cached) {
+        if (is_null($cached)) {
             $cached = $this->renderHTML();
             $this->setCached_Content($cached);
             $this->save();

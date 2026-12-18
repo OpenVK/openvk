@@ -15,10 +15,10 @@
     <meta property="og:url" content="{$baseUrl}{$club->getURL()}" />
     <meta property="og:image" content="{$clubAvatar}" />
     <meta property="og:type" content="profile" />
-    <meta n:if="!empty($clubDescTrimmed)" property="og:description" content="{$clubDescTrimmed}" />
+    <meta n:if="!is_empty_str($clubDescTrimmed)" property="og:description" content="{$clubDescTrimmed}" />
     <meta name="twitter:title" content="{$club->getName()} — {$instance_name}" />
     <meta name="twitter:image" content="{$clubAvatar}" />
-    <meta n:if="!empty($clubDescTrimmed)" name="twitter:description" content="{$clubDescTrimmed}" />
+    <meta n:if="!is_empty_str($clubDescTrimmed)" name="twitter:description" content="{$clubDescTrimmed}" />
     {/if}
 {/block}
 
@@ -48,7 +48,7 @@
                     <td><span class="nobold">{_name_group}:</span></td>
                     <td><b>{$club->getName()}</b></td>
                 </tr>
-                <tr n:if="!empty($club->getDescriptionHtml())">
+                <tr n:if="!is_empty_str($club->getDescriptionHtml())">
                     <td><span class="nobold">{_description}:</span></td>
                     <td>{$club->getDescriptionHtml()|noescape}</td>
                 </tr>
@@ -355,10 +355,10 @@
                 </a>
             </div>
             {* Это наверное костыль, ну да ладно *}
-            <div n:class="info, mb_strlen($author->getCanonicalName()) < 22 ? info-centered" n:if="empty($club->getOwnerComment())">
+            <div n:class="info, mb_strlen($author->getCanonicalName()) < 22 ? info-centered" n:if="is_empty_str($club->getOwnerComment())">
                 <a href="{$author->getURL()}" class="title">{$author->getCanonicalName()}</a>
             </div>
-            <div class="info" n:if="!empty($club->getOwnerComment())">
+            <div class="info" n:if="!is_empty_str($club->getOwnerComment())">
                 <a href="{$author->getURL()}" class="title">{$author->getCanonicalName()}</a>
                 <div class="subtitle">{$club->getOwnerComment()}</div>
             </div>
@@ -387,7 +387,7 @@
                     </div>
                     <div class="info">
                         <a href="{$author->getURL()}" class="title">{$author->getCanonicalName()}</a>
-                        <div class="subtitle" n:if="!empty($club->getOwnerComment())">{$club->getOwnerComment()}</div>
+                        <div class="subtitle" n:if="!is_empty_str($club->getOwnerComment())">{$club->getOwnerComment()}</div>
                     </div>
                 </div>
                 <div class="avatar-list-item" n:foreach="$club->getManagers(1, true) as $manager">
@@ -399,7 +399,7 @@
                     </div>
                     <div class="info">
                         <a href="{$user->getURL()}" class="title">{$user->getCanonicalName()}</a>
-                        <div class="subtitle" n:if="!empty($manager->getComment())">{$manager->getComment()}</div>
+                        <div class="subtitle" n:if="!is_empty_str($manager->getComment())">{$manager->getComment()}</div>
                     </div>
                 </div>
             </div>

@@ -140,19 +140,19 @@ final class Account extends VKAPIRequestHandler
             "changed" => 0,
         ];
 
-        if (!empty($first_name) || !empty($last_name)) {
+        if (!is_empty_str($first_name) || !is_empty_str($last_name)) {
             $output["name_request"] = [
                 "id" => random_int(1, 2048), # For compatibility with original VK API
                 "status" => "success",
-                "first_name" => !empty($first_name) ? $first_name : $user->getFirstName(),
-                "last_name" => !empty($last_name) ? $last_name : $user->getLastName(),
+                "first_name" => !is_empty_str($first_name) ? $first_name : $user->getFirstName(),
+                "last_name" => !is_empty_str($last_name) ? $last_name : $user->getLastName(),
             ];
 
             try {
-                if (!empty($first_name)) {
+                if (!is_empty_str($first_name)) {
                     $user->setFirst_name($first_name);
                 }
-                if (!empty($last_name)) {
+                if (!is_empty_str($last_name)) {
                     $user->setLast_Name($last_name);
                 }
             } catch (InvalidUserNameException $e) {
@@ -197,11 +197,11 @@ final class Account extends VKAPIRequestHandler
                 $user->setBirthday_privacy(1);
         }
 
-        if (!empty($home_town)) {
+        if (!is_empty_str($home_town)) {
             $user->setHometown($home_town);
         }
 
-        if (!empty($status)) {
+        if (!is_empty_str($status)) {
             $user->setStatus($status);
         }
 
@@ -217,7 +217,7 @@ final class Account extends VKAPIRequestHandler
             }
         }
 
-        if ($sex > 0 || $relation > -1 || $bdate_visibility > 1 || !is_null($telegram) || !empty("$first_name$last_name$screen_name$bdate$home_town$status")) {
+        if ($sex > 0 || $relation > -1 || $bdate_visibility > 1 || !is_null($telegram) || !is_empty_str("$first_name$last_name$screen_name$bdate$home_town$status")) {
             $output["changed"] = 1;
 
             try {

@@ -439,7 +439,7 @@ final class WallPresenter extends OpenVKPresenter
             }
         }
 
-        if (empty($this->postParam("text")) && sizeof($horizontal_attachments) < 1 && sizeof($vertical_attachments) < 1 && !$poll) {
+        if (is_empty_str($this->postParam("text")) && sizeof($horizontal_attachments) < 1 && sizeof($vertical_attachments) < 1 && !$poll) {
             $this->flashFail("err", tr("failed_to_publish_post"), tr("post_is_empty_or_too_big"), 0, $isAjax);
         }
 
