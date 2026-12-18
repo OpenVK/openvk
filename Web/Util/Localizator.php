@@ -71,7 +71,7 @@ class Localizator
 
             try {
                 if (count($s) == 3) {
-                    $array[$s[1]] = $s[2];
+                    $array[$s[1]] = preg_replace('/\\\\(["\\\\])/', '$1', $s[2]);
                 }
             } catch (\ParseError $ex) {
                 throw new \ParseError($ex->getMessage() . " near " . $s[0]);
