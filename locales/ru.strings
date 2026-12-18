@@ -1156,6 +1156,9 @@
 "time_just_now" = "только что";
 "time_exactly_five_minutes_ago" = "ровно 5 минут назад";
 "time_minutes_ago" = "$1 минут назад";
+"time_minutes_ago_one" = "$1 минуту назад";
+"time_minutes_ago_few" = "$1 минуты назад";
+"time_minutes_ago_other" = "$1 минут назад";
 "time_today" = "сегодня";
 "time_yesterday" = "вчера";
 
