@@ -193,6 +193,7 @@ openvk:
             canBeDismissed: true
         bellsAndWhistles:
             testLabel: false
+            newYearHeader: false
         themepacks:
             disabled: []
             onTop: ["midnight", "openvk_modern"]
