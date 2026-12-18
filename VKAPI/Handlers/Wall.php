@@ -713,6 +713,10 @@ final class Wall extends VKAPIRequestHandler
 
         $wallOwner = ($owner_id > 0 ? (new UsersRepo())->get($owner_id) : (new ClubsRepo())->get($owner_id * -1))
                      ?? $this->fail(18, "User was deleted or banned");
+        if ($wallOwner->isBanned()) {
+            $this->fail(15, "Access denied");
+        }
+
         if ($owner_id > 0) {
             $canPost = $wallOwner->getPrivacyPermission("wall.write", $this->getUser()) && $wallOwner->canBeViewedBy($this->getUser());
         } elseif ($owner_id < 0) {
@@ -943,7 +947,7 @@ final class Wall extends VKAPIRequestHandler
                 $this->fail(42, "Invalid group");
             }
 
-            if (!$club->canBeModifiedBy($this->user)) {
+            if ($club->isBanned() || !$club->canBeModifiedBy($this->user)) {
                 $this->fail(16, "Access to group denied");
             }
 
@@ -1724,7 +1728,7 @@ final class Wall extends VKAPIRequestHandler
         }
 
         $userVote = [];
-        foreach ($attachment->getUserVote($user) as $vote) {
+        foreach ($attachment->getUserVote($user) ?? [] as $vote) {
             $userVote[] = $vote[0];
         }
 
