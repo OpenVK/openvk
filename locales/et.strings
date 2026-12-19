@@ -787,7 +787,7 @@
 "was_n_mins_ago_one" = "";
 "notifications_repost" = "";
 "msg_sent_gift_male" = "";
-"reply_to_comment" = "";
+"reply_to_comment" = "Vasta kommentaarile";
 "agent_profile_edited" = "";
 "x_views" = "";
 "admin_user_online_default" = "";
@@ -910,7 +910,7 @@
 "timezone-420" = "";
 "tour_section_12_bottom_text_3" = "";
 "poll_lock" = "";
-"in_reply" = "";
+"in_reply" = "vastuseks";
 "admin_overview_summary" = "";
 "select_file_fp" = "";
 "nt_topic_instrumental" = "";
@@ -2118,7 +2118,7 @@
 "messenger_switch_current" = "";
 "event_chat_photo_remove_female" = "";
 "support_rate_bad_answer" = "";
-"report_is_ignored" = "";
+"report_is_ignored" = "Kaebus jäeti tähelepanuta.";
 "profile_changed" = "";
 "limitations_file_allowed_formats" = "";
 "admin_settings" = "";
