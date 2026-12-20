@@ -1382,6 +1382,10 @@
 "app_err_not_found" = "Application Not Found";
 "app_err_not_found_desc" = "Incorrect identifier or it has been disabled.";
 "app_err_forbidden_desc" = "This application does not belong to you.";
+"app_err_name" = "Incorrect Name";
+"app_err_name_desc" = "You must specify a name for the application.";
+"app_err_name_long" = "Name Too Long";
+"app_err_name_long_desc" = "The application name must not exceed $1 characters.";
 "app_err_url" = "Incorrect Address";
 "app_err_url_desc" = "The address of the application did not pass the check; make sure it is correct.";
 "app_err_ava" = "Unable to Upload an Avatar";
