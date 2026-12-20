@@ -3,6 +3,19 @@
 
     const BLANK_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
+    function _countChars(text) {
+        return Array.from(String(text ?? '')).length;
+    }
+
+    function _truncateChars(text, maxLength) {
+        const chars = Array.from(String(text ?? ''));
+        const limit = Number(maxLength);
+        if (!Number.isFinite(limit) || limit < 0 || chars.length <= limit) {
+            return chars.join('');
+        }
+        return chars.slice(0, Math.floor(limit)).join('');
+    }
+
     let emojiSeqRegex;
     try {
         emojiSeqRegex = new RegExp('[\\p{RGI_Emoji}]', 'gv');
@@ -146,7 +159,13 @@
                 placeholder: '',
                 onSubmit: null,
                 singleLine: false,
+                maxLength: 0,
             }, options || {});
+
+            const attrMaxLength = parseInt(this.el.getAttribute('maxlength') || '', 10);
+            if (!this.options.maxLength && Number.isFinite(attrMaxLength) && attrMaxLength > 0) {
+                this.options.maxLength = attrMaxLength;
+            }
 
             this.savedRange = null;
             this.hiddenInput = this.options.hiddenInput;
@@ -316,6 +335,7 @@
             this.el.addEventListener('input', function () {
                 self._isDirty = true;
                 self._cachedText = null;
+                self._enforceMaxLength();
                 if (self._isSyncing) return;
                 self._scheduleSync();
             });
@@ -326,6 +346,27 @@
                 const cData = e.clipboardData || window.clipboardData;
                 let text = (cData && typeof cData.getData === 'function') ? cData.getData('text/plain') : '';
                 if (!text) return;
+
+                const maxLength = Number(self.options.maxLength) || 0;
+                if (maxLength > 0) {
+                    const currentText = self.getText();
+                    let currentLength = _countChars(currentText);
+                    const selection = window.getSelection ? window.getSelection() : null;
+                    if (selection && selection.rangeCount > 0) {
+                        const range = selection.getRangeAt(0);
+                        if (self.el.contains(range.commonAncestorContainer)) {
+                            const selectedText = range.toString();
+                            if (selectedText) {
+                                const selectedLength = _countChars(selectedText);
+                                currentLength = Math.max(0, currentLength - selectedLength);
+                            }
+                        }
+                    }
+                    const remaining = Math.max(0, maxLength - currentLength);
+                    if (remaining <= 0) return;
+                    text = _truncateChars(text, remaining);
+                    if (!text) return;
+                }
 
                 // Normalize Windows CRLF and CR to standard \n to prevent double line breaks
                 text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -581,6 +622,25 @@
             this.insertHTML(emojiToHtml(emoji));
         }
 
+        _enforceMaxLength() {
+            const maxLength = Number(this.options.maxLength) || 0;
+            if (maxLength <= 0) return false;
+
+            const text = this.getText();
+            const length = _countChars(text);
+            if (length <= maxLength) return false;
+
+            const truncated = _truncateChars(text, maxLength);
+            this.el.innerHTML = textToHtml(truncated);
+            this._cachedText = truncated;
+            this._isDirty = false;
+            if (this.hiddenInput && this.hiddenInput.value !== truncated) {
+                this.hiddenInput.value = truncated;
+            }
+            this.editableFocus(null, true);
+            return true;
+        }
+
         getText() {
             if (!this._isDirty && this._cachedText !== null) {
                 return this._cachedText;
@@ -735,6 +795,9 @@
 
             const placeholder = textarea.getAttribute('placeholder') || '';
             const dataSubmit = textarea.getAttribute('data-submit-on-enter');
+            const maxLength = options.maxLength !== undefined
+                ? options.maxLength
+                : parseInt(textarea.getAttribute('maxlength') || '0', 10) || 0;
             const submitOnEnter = options.submitOnEnter !== undefined
                 ? !!options.submitOnEnter
                 : (dataSubmit === 'true' || dataSubmit === '1');
@@ -772,6 +835,7 @@
                 placeholder: placeholder,
                 submitOnEnter: submitOnEnter,
                 singleLine: singleLine,
+                maxLength: maxLength,
             }, options));
 
             if (textarea.value) {

@@ -1336,6 +1336,10 @@ final class Messages extends VKAPIRequestHandler
             $message = preg_replace('/^[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+|[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+$/u', '', $message);
         }
 
+        if (mb_strlen($message, "UTF-8") > Message::MAX_TEXT_LENGTH) {
+            $this->fail(914, "Message is too long");
+        }
+
         if (empty($peer_ids)) {
             $peer_ids = (string) ($_POST['peer_ids'] ?? $_GET['peer_ids'] ?? '');
         }
@@ -1570,6 +1574,10 @@ final class Messages extends VKAPIRequestHandler
             $message = '';
         } else {
             $message = preg_replace('/^[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+|[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+$/u', '', $message);
+        }
+
+        if (mb_strlen($message, "UTF-8") > Message::MAX_TEXT_LENGTH) {
+            $this->fail(914, "Message is too long");
         }
 
         if (empty($message) && sizeof($attachment_secure) == 0) {

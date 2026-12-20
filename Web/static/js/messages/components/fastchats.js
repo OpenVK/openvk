@@ -1,6 +1,7 @@
 import { html } from './render.js';
 import { formatTime } from './common.js';
 import { Attachment } from './message.js';
+import { getMaxMessageTotalLength, countMessageChars, truncateMessageChars } from '../limits.js';
 
 export function formatFastChatMessageText(rawT) {
     if (!rawT) return '';
@@ -462,7 +463,16 @@ export const FastChatBox = ({
                         class="fc_textarea"
                         placeholder="${tr('enter_your_message')}"
                         value=${chat.text || ''}
-                        onInput=${(e) => onTextChange(chat.peerId, e.target.value)}
+                        maxlength=${getMaxMessageTotalLength()}
+                        onInput=${(e) => {
+                            const maxLength = getMaxMessageTotalLength();
+                            let value = e.target.value;
+                            if (countMessageChars(value) > maxLength) {
+                                value = truncateMessageChars(value, maxLength);
+                                e.target.value = value;
+                            }
+                            onTextChange(chat.peerId, value);
+                        }}
                         onKeyDown=${(e) => onKeyDown(e, chat.peerId)}
                         onFocus=${() => onFocus(chat.peerId)}
                     ></textarea>
