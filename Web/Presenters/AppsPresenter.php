@@ -9,6 +9,8 @@ use openvk\Web\Models\Repositories\Applications;
 
 final class AppsPresenter extends OpenVKPresenter
 {
+    private const NAME_MAX_LENGTH = 50;
+
     private $apps;
     protected $presenterName = "apps";
     public function __construct(Applications $apps)
@@ -72,13 +74,23 @@ final class AppsPresenter extends OpenVKPresenter
         }
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (!$app) {
-                $app = new Application();
-                $app->setOwner($this->user->id);
-            } elseif ($this->postParam("delete_app") && $app->getOwner()->getId() === $this->user->id) {
+            if ($app && $this->postParam("delete_app") && $app->getOwner()->getId() === $this->user->id) {
                 $app->delete();
                 $this->redirect("/apps?act=dev");
                 return;
+            }
+
+            $name = trim((string) $this->postParam("name"));
+            $nameLength = mb_strlen($name, "UTF-8");
+            if ($nameLength === 0) {
+                $this->flashFail("err", tr("app_err_name"), tr("app_err_name_desc"));
+            } elseif ($nameLength > self::NAME_MAX_LENGTH) {
+                $this->flashFail("err", tr("app_err_name_long"), tr("app_err_name_long_desc", self::NAME_MAX_LENGTH));
+            }
+
+            if (!$app) {
+                $app = new Application();
+                $app->setOwner($this->user->id);
             }
 
             if (!filter_var($this->postParam("url"), FILTER_VALIDATE_URL)) {
@@ -99,7 +111,7 @@ final class AppsPresenter extends OpenVKPresenter
                 }
             }
 
-            $app->setName($this->postParam("name"));
+            $app->setName($name);
             $app->setDescription($this->postParam("desc"));
             $app->setAddress($this->postParam("url"));
             if ($this->postParam("enable") === "on") {
