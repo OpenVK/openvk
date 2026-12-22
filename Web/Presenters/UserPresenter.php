@@ -301,15 +301,15 @@ final class UserPresenter extends OpenVKPresenter
 
             if ($_GET['act'] === "main" || $_GET['act'] == null) {
                 try {
-                    $user->setFirst_Name(empty($this->postParam("first_name")) ? $user->getFirstName() : $this->postParam("first_name"));
-                    $user->setLast_Name(empty($this->postParam("last_name")) ? "" : $this->postParam("last_name"));
+                    $user->setFirst_Name(is_empty_str($this->postParam("first_name")) ? $user->getFirstName() : $this->postParam("first_name"));
+                    $user->setLast_Name(is_empty_str($this->postParam("last_name")) ? "" : $this->postParam("last_name"));
                 } catch (InvalidUserNameException $ex) {
                     $this->flashFail("err", tr("error"), tr("invalid_real_name"));
                 }
 
-                $user->setPseudo(empty($this->postParam("pseudo")) ? null : $this->postParam("pseudo"));
-                $user->setStatus(empty($this->postParam("status")) ? null : $this->postParam("status"));
-                $user->setHometown(empty($this->postParam("hometown")) ? null : $this->postParam("hometown"));
+                $user->setPseudo(is_empty_str($this->postParam("pseudo")) ? null : $this->postParam("pseudo"));
+                $user->setStatus(is_empty_str($this->postParam("status")) ? null : $this->postParam("status"));
+                $user->setHometown(is_empty_str($this->postParam("hometown")) ? null : $this->postParam("hometown"));
 
 
                 if (strtotime($this->postParam("birthday")) < time()) {
@@ -387,24 +387,24 @@ final class UserPresenter extends OpenVKPresenter
                     $this->flashFail("err", tr("invalid_telegram_name"), tr("invalid_telegram_name_comment"));
                 }
 
-                $user->setCity(empty($this->postParam("city")) ? null : $this->postParam("city"));
-                $user->setAddress(empty($this->postParam("address")) ? null : $this->postParam("address"));
+                $user->setCity(is_empty_str($this->postParam("city")) ? null : $this->postParam("city"));
+                $user->setAddress(is_empty_str($this->postParam("address")) ? null : $this->postParam("address"));
 
                 $website = $this->postParam("website") ?? "";
-                if (empty($website)) {
+                if (is_empty_str($website)) {
                     $user->setWebsite(null);
                 } else {
                     $user->setWebsite((!parse_url($website, PHP_URL_SCHEME) ? "https://" : "") . $website);
                 }
             } elseif ($_GET['act'] === "interests") {
-                $user->setInterests(empty($this->postParam("interests")) ? null : ovk_proc_strtr($this->postParam("interests"), 1000));
-                $user->setFav_Music(empty($this->postParam("fav_music")) ? null : ovk_proc_strtr($this->postParam("fav_music"), 1000));
-                $user->setFav_Films(empty($this->postParam("fav_films")) ? null : ovk_proc_strtr($this->postParam("fav_films"), 1000));
-                $user->setFav_Shows(empty($this->postParam("fav_shows")) ? null : ovk_proc_strtr($this->postParam("fav_shows"), 1000));
-                $user->setFav_Books(empty($this->postParam("fav_books")) ? null : ovk_proc_strtr($this->postParam("fav_books"), 1000));
-                $user->setFav_Quote(empty($this->postParam("fav_quote")) ? null : ovk_proc_strtr($this->postParam("fav_quote"), 1000));
-                $user->setFav_Games(empty($this->postParam("fav_games")) ? null : ovk_proc_strtr($this->postParam("fav_games"), 1000));
-                $user->setAbout(empty($this->postParam("about")) ? null : ovk_proc_strtr($this->postParam("about"), 1000));
+                $user->setInterests(is_empty_str($this->postParam("interests")) ? null : ovk_proc_strtr($this->postParam("interests"), 1000));
+                $user->setFav_Music(is_empty_str($this->postParam("fav_music")) ? null : ovk_proc_strtr($this->postParam("fav_music"), 1000));
+                $user->setFav_Films(is_empty_str($this->postParam("fav_films")) ? null : ovk_proc_strtr($this->postParam("fav_films"), 1000));
+                $user->setFav_Shows(is_empty_str($this->postParam("fav_shows")) ? null : ovk_proc_strtr($this->postParam("fav_shows"), 1000));
+                $user->setFav_Books(is_empty_str($this->postParam("fav_books")) ? null : ovk_proc_strtr($this->postParam("fav_books"), 1000));
+                $user->setFav_Quote(is_empty_str($this->postParam("fav_quote")) ? null : ovk_proc_strtr($this->postParam("fav_quote"), 1000));
+                $user->setFav_Games(is_empty_str($this->postParam("fav_games")) ? null : ovk_proc_strtr($this->postParam("fav_games"), 1000));
+                $user->setAbout(is_empty_str($this->postParam("about")) ? null : ovk_proc_strtr($this->postParam("about"), 1000));
             } elseif ($_GET["act"] === "backdrop") {
                 if ($this->postParam("subact") === "remove") {
                     $user->unsetBackDropPictures();
@@ -438,7 +438,7 @@ final class UserPresenter extends OpenVKPresenter
                     $this->flashFail("err", tr("error"), tr("error_status_too_long", $statusLength), null, true);
                 }
 
-                $user->setStatus(empty($this->postParam("status")) ? null : $this->postParam("status"));
+                $user->setStatus(is_empty_str($this->postParam("status")) ? null : $this->postParam("status"));
                 $user->setAudio_broadcast_enabled($this->postParam("broadcast") == 1);
                 $user->save();
 
@@ -450,7 +450,7 @@ final class UserPresenter extends OpenVKPresenter
                 $items = [];
 
                 for ($i = 0; $i < $maxAddFields; $i++) {
-                    if (!$this->postParam("name_" . $i)) {
+                    if (is_empty_str($this->postParam("name_" . $i))) {
                         continue;
                     }
 

@@ -143,7 +143,7 @@ final class DocumentsPresenter extends OpenVKPresenter
             $document->setOwner($owner);
             $document->setName(ovk_proc_strtr($name, 255));
             $document->setFolder_id($folder);
-            $document->setTags(empty($tags) ? null : $tags);
+            $document->setTags(is_empty_str($tags) ? null : $tags);
             $document->setOwner_hidden($owner_hidden);
             $document->setFile([
                 "tmp_name" => $upload["tmp_name"],

@@ -141,7 +141,7 @@ final class TopicsPresenter extends OpenVKPresenter
                 $this->redirect("/topic" . $topic->getPrettyId());
             }
 
-            if (!empty($this->postParam("text")) || $photo || $video) {
+            if (!is_empty_str($this->postParam("text")) || $photo || $video) {
                 try {
                     $comment = new Comment();
                     $comment->setOwner($this->user->id);
