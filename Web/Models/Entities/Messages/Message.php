@@ -21,6 +21,9 @@ class Message
 {
     use TAttachmentHost;
 
+    public const MAX_TEXT_LENGTH = 4096;
+    public const MAX_TOTAL_TEXT_LENGTH = 16384;
+
     private $data;
 
     public function __construct($data = null)

@@ -8,8 +8,8 @@ use Nette\InvalidStateException;
 use Nette\Utils\ImageException;
 use openvk\Web\Util\IMBroker;
 use openvk\Web\Models\Repositories\{Reports, Topics as TopicsRepo, Users as USRRepo, Clubs as ClubRepo, Messages as MSGRepo, Chats as ChatRepo, MessageFolders};
-use openvk\Web\Models\Entities\{Report, Photo, Message, Club as ClubEnt, User as UserEnt};
-use openvk\Web\Models\Entities\Messages\Chat;
+use openvk\Web\Models\Entities\{Report, Photo, Club as ClubEnt, User as UserEnt};
+use openvk\Web\Models\Entities\Messages\{Chat, Message};
 use openvk\VKAPI\Exceptions\APIErrorException;
 use openvk\VKAPI\Handlers\{Users as APIUsers, Groups as APIClubs};
 use openvk\VKAPI\Utils\Uploader;
@@ -1336,6 +1336,10 @@ final class Messages extends VKAPIRequestHandler
             $message = preg_replace('/^[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+|[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+$/u', '', $message);
         }
 
+        if (mb_strlen($message, "UTF-8") > Message::MAX_TEXT_LENGTH) {
+            $this->fail(914, "Message is too long");
+        }
+
         if (empty($peer_ids)) {
             $peer_ids = (string) ($_POST['peer_ids'] ?? $_GET['peer_ids'] ?? '');
         }
@@ -1570,6 +1574,10 @@ final class Messages extends VKAPIRequestHandler
             $message = '';
         } else {
             $message = preg_replace('/^[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+|[\s\x{200b}\x{feff}\x{00a0}\x{200c}\x{200d}]+$/u', '', $message);
+        }
+
+        if (mb_strlen($message, "UTF-8") > Message::MAX_TEXT_LENGTH) {
+            $this->fail(914, "Message is too long");
         }
 
         if (empty($message) && sizeof($attachment_secure) == 0) {

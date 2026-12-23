@@ -317,9 +317,14 @@ class Correspondence
         $senderEntity ??= $this->correspondents[0];
         $recipient ??= $this->correspondents[1];
 
+        $text = (string) $message->getText(false);
+        if (mb_strlen($text, "UTF-8") > Message::MAX_TEXT_LENGTH) {
+            return false;
+        }
+
         $params = [
             "peer_id"   => (string) $this->peerIdOf($recipient),
-            "message"   => $message->getText(false),
+            "message"   => $text,
             "random_id" => (string) rand(1, 2147483647),
         ];
 
