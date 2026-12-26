@@ -108,9 +108,11 @@ class Notification
         if ($this->threshold !== -1) {
             # Event is thersholded, check if there is similar event
             $query = <<<'QUERY'
-                                SELECT * FROM `notifications` WHERE `recipientType`=0 AND `recipientId`=? AND `originModelType`=? AND `originModelId`=? AND `targetModelType`=? AND `targetModelId`=? AND `modelAction`=? AND `additionalData`=? AND `timestamp` > (? - ?)
+                                SELECT * FROM `notifications` WHERE `recipientType`=0 AND `recipientId`=? AND `originModelType`=? AND `originModelId`=? AND `targetModelType`=? AND `targetModelId`=? AND `modelAction`=? AND `timestamp` > (? - ?)
                 QUERY;
-            $result = $edb->query($query, ...array_merge(array_values($data), [ $this->threshold ]));
+            $thresholdData = $data;
+            unset($thresholdData["additionalPayload"]);
+            $result = $edb->query($query, ...array_merge(array_values($thresholdData), [ $this->threshold ]));
             if ($result->getRowCount() > 0) {
                 return false;
             }
