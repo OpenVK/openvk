@@ -70,7 +70,8 @@ final class AboutPresenter extends OpenVKPresenter
         $this->template->clubsCount   = (new Clubs())->getCount();
         $this->template->postsCount   = (new Posts())->getCount();
         $this->template->popularClubs = [];
-        $this->template->admins       = iterator_to_array((new Users())->getInstanceAdmins());
+        $this->template->showAdmins   = (bool) (OPENVK_ROOT_CONF['openvk']['preferences']['about']['showAdmins'] ?? true);
+        $this->template->admins       = $this->template->showAdmins ? iterator_to_array((new Users())->getInstanceAdmins()) : [];
     }
 
     public function renderLanguage(): void

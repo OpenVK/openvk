@@ -185,6 +185,7 @@ openvk:
                 - name: "@left_menu_donate"
                   url: "/donate"
         about:
+            showAdmins: true
             links:
                 - name: "Link caption"
                   url: "https://example.org/"
@@ -204,6 +205,7 @@ openvk:
             link: "/stickers"
         bellsAndWhistles:
             testLabel: false
+            newYearHeader: true
         themepacks:
             disabled: []
             onTop: ["midnight", "openvk_modern"]

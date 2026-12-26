@@ -7,7 +7,7 @@ namespace openvk\Web\Models\Search;
 use Chandler\Database\DatabaseConnection;
 use Nette\Database\Table\Selection;
 use openvk\Web\Models\Repositories\{Users, Clubs, Posts};
-use openvk\Web\Models\Entities\User;
+use openvk\Web\Models\Entities\{Post, User};
 use openvk\Web\Util\Cache;
 use Bhaktaraz\RSSGenerator\Feed as RSSFeed;
 use Bhaktaraz\RSSGenerator\Item;
@@ -125,6 +125,30 @@ class Feed
         return $cached;
     }
 
+    private static function isNotBanned(string $userIdColumn): string
+    {
+        return "NOT EXISTS (
+            SELECT 1 FROM `profiles` AS `feed_author`
+            JOIN `bans` AS `feed_ban` ON `feed_ban`.`id` = CAST(`feed_author`.`block_reason` AS SIGNED)
+            WHERE `feed_author`.`id` = {$userIdColumn}
+                AND COALESCE(`feed_ban`.`removed_manually`, 0) = 0
+        )";
+    }
+
+    public static function hasUnbannedPostAuthor(): string
+    {
+        return self::isNotBanned("`posts`.`owner`");
+    }
+
+    public static function hasVisibleCommentTarget(): string
+    {
+        return "NOT EXISTS (
+            SELECT 1 FROM `posts`
+            WHERE `posts`.`id` = `comments`.`target`
+                AND NOT (" . self::hasUnbannedPostAuthor() . ")
+        )";
+    }
+
     public function getGlobalFeedCountCached(?string $queryBase = null): int
     {
         if ($queryBase) {
@@ -150,6 +174,7 @@ class Feed
             $queryBase .= " WHERE (`groups`.`hide_from_global_feed` = 0 OR `groups`.`name` IS NULL) AND (`profiles`.`profile_type` = 0 AND `profiles`.`hide_global_feed` = 0 OR `profiles`.`first_name` IS NULL) ";
             $queryBase .= " AND `posts`.`deleted` = 0 AND `posts`.`suggested` = 0 AND `posts`.`archived` = 0";
             $queryBase .= " AND (`groups`.`closed` = 0 OR `groups`.`id` IS NULL)";
+            $queryBase .= " AND " . self::hasUnbannedPostAuthor();
 
             if ($alien_posts == false) {
                 $queryBase .= " AND ((`posts`.`wall` < 0 AND (`posts`.`flags` & 128) > 0) OR (`posts`.`wall` > 0 AND `posts`.`wall` = `posts`.`owner`))";
@@ -205,6 +230,7 @@ class Feed
                     ->table("posts")
                     // ->select("id, created")
                     ->where("wall IN (?)", $ids)
+                    ->where(self::hasUnbannedPostAuthor())
                     ->where("deleted", 0)
                     ->where("suggested", 0)
                     ->where("archived", 0)
@@ -224,6 +250,7 @@ class Feed
                         ->table("photos")
                         // ->select("id, created, owner")
                         ->where("owner IN (?)", $ids)
+                        ->where(self::isNotBanned("`photos`.`owner`"))
                         ->where("deleted", 0)
                         ->where("system", 0)
                         ->where("private", 0)
@@ -236,6 +263,7 @@ class Feed
                     ->table("videos")
                     // ->select("id, created, owner")
                     ->where("owner IN (?)", $ids)
+                    ->where(self::isNotBanned("`videos`.`owner`"))
                     ->where("deleted", 0)
                     ->where("unlisted", 0)
                     ->order("created DESC, id DESC");
@@ -246,10 +274,18 @@ class Feed
                     ->table("notes")
                     // ->select("id, created, owner")
                     ->where("owner IN (?)", $ids)
+                    ->where(self::isNotBanned("`notes`.`owner`"))
                     ->where("deleted", 0)
                     ->order("created DESC, id DESC");
             }
             if (!$list && $filter === "audio") {
+                $bannedSources = DatabaseConnection::i()->getContext()
+                    ->table("profiles")
+                    ->where("id", $ids)
+                    ->where("NOT (" . self::isNotBanned("`profiles`.`id`") . ")")
+                    ->fetchPairs("id", "id");
+                $ids = array_values(array_diff($ids, $bannedSources));
+
                 if (empty($ids)) {
                     $payload = DatabaseConnection::i()->getContext()->table("audios")->where("id", 0);
                     return $payload;
@@ -284,6 +320,7 @@ class Feed
                     ->getContext()
                     ->table("audios")
                     ->where("id IN (?)", $audioIds)
+                    ->where(self::isNotBanned("`audios`.`owner`"))
                     ->where("deleted", 0)
                     ->where("unlisted", 0)
                     ->order("FIELD(id, " . implode(",", $audioIds) . ")");
@@ -299,7 +336,7 @@ class Feed
             ->getContext()
             ->table("comments")
             // ->select("target")
-            // ->where("model", "openvk\\Web\\Models\\Entities\\Post")
+            ->where("`comments`.`model` <> ? OR " . self::hasVisibleCommentTarget(), Post::class)
             ->where("owner", $this->owner->getRealId())
             ->where("deleted", 0)
             ->order("id DESC");

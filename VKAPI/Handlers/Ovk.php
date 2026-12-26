@@ -55,7 +55,7 @@ final class Ovk extends VKAPIRequestHandler
             ];
         }
 
-        if (in_array("administrators", $fields)) {
+        if (in_array("administrators", $fields) && (OPENVK_ROOT_CONF['openvk']['preferences']['about']['showAdmins'] ?? true)) {
             $admins         = iterator_to_array((new UsersRepo())->getInstanceAdmins());
             $adminsResponse = (new Users($this->getUser()))->get(implode(',', array_map(function ($admin) {
                 return $admin->getId();
