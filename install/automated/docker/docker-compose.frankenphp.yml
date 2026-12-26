@@ -1,0 +1,121 @@
+name: openvk
+
+services:
+  openvk:
+    build:
+      context: ../../..
+      dockerfile: install/automated/docker/openvk-frankenphp.Dockerfile
+    image: openvk:frankenphp
+    container_name: openvk
+    restart: unless-stopped
+    ports:
+      - "${OPENVK_BIND:-127.0.0.1:8080}:8080"
+    volumes:
+      - openvk-storage:/opt/openvk/storage
+      - openvk-audios:/opt/openvk/tmp/api-storage/audios
+      - openvk-photos:/opt/openvk/tmp/api-storage/photos
+      - openvk-videos:/opt/openvk/tmp/api-storage/videos
+      - type: bind
+        source: ./openvk.yml
+        target: /opt/openvk/openvk.yml
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      mariadb-primary:
+        condition: service_healthy
+      mariadb-eventdb:
+        condition: service_healthy
+      acl_handler:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  acl_handler:
+    image: docker.io/alpine:edge
+    container_name: acl_handler
+    restart: unless-stopped
+    entrypoint: /bin/sh
+    command: -c "/bin/acl_handler.sh"
+    volumes:
+      - openvk-storage:/opt/openvk/storage
+      - openvk-audios:/opt/openvk/tmp/api-storage/audios
+      - openvk-photos:/opt/openvk/tmp/api-storage/photos
+      - openvk-videos:/opt/openvk/tmp/api-storage/videos
+      - type: bind
+        source: ./acl_handler.sh
+        target: /bin/acl_handler.sh
+        read_only: true
+        bind:
+          create_host_path: false
+
+  mariadb-primary:
+    image: docker.io/mariadb:11.4
+    container_name: mariadb-primary
+    restart: unless-stopped
+    volumes:
+      - mariadb-primary:/var/lib/mysql
+      - type: bind
+        source: ./mariadb-prod.cnf
+        target: /etc/mysql/conf.d/99-openvk-prod.cnf
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    environment:
+      - MARIADB_DATABASE=db
+      - MARIADB_USER=openvk
+      - MARIADB_PASSWORD=openvk
+      - MARIADB_RANDOM_ROOT_PASSWORD=yes
+
+  mariadb-eventdb:
+    image: docker.io/mariadb:11.4
+    container_name: mariadb-eventdb
+    restart: unless-stopped
+    volumes:
+      - mariadb-eventdb:/var/lib/mysql
+      - type: bind
+        source: ./mariadb-prod.cnf
+        target: /etc/mysql/conf.d/99-openvk-prod.cnf
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    environment:
+      - MARIADB_DATABASE=openvk_eventdb
+      - MARIADB_USER=openvk
+      - MARIADB_PASSWORD=openvk
+      - MARIADB_RANDOM_ROOT_PASSWORD=yes
+
+  redis:
+    image: docker.io/redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  openvk-storage:
+  openvk-audios:
+  openvk-photos:
+  openvk-videos:
+  mariadb-primary:
+  mariadb-eventdb:
+  redis-data:

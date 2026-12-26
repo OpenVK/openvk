@@ -1,0 +1,13 @@
+[mysqld]
+# Safe defaults for a ~4 GB RAM VPS.
+# On larger hosts (8-16 GB+), raise innodb_buffer_pool_size to 40-60% of free RAM.
+innodb_buffer_pool_size = 256M
+innodb_log_file_size = 128M
+innodb_flush_log_at_trx_commit = 2
+innodb_flush_method = O_DIRECT
+
+tmp_table_size = 64M
+max_heap_table_size = 64M
+table_open_cache = 2000
+thread_cache_size = 32
+skip_name_resolve = 1
