@@ -14,10 +14,21 @@ class Themepacks implements \ArrayAccess
     public const THEMPACK_ENGINE_VERSION = 1;
     public const DEFAULT_THEME_ID        = "ovk"; # блин было бы смешно если было бы Fore, потому что Лунка, а Luna это название дефолт темы винхп
 
+    private const APCU_CACHE_KEY = "ovk_themepacks_v1";
+
     private $loadedThemepacks = [];
 
     public function __construct()
     {
+        $apcuEnabled = function_exists("apcu_enabled") && apcu_enabled();
+        if ($apcuEnabled) {
+            $cached = apcu_fetch(self::APCU_CACHE_KEY, $hit);
+            if ($hit && is_array($cached)) {
+                $this->loadedThemepacks = $cached;
+                return;
+            }
+        }
+
         foreach (glob(OPENVK_ROOT . "/themepacks/*", GLOB_ONLYDIR) as $themeDir) {
             try {
                 $theme = Themepack::themepackFromDir($themeDir);
@@ -30,6 +41,10 @@ class Themepacks implements \ArrayAccess
             } catch (\Exception $e) {
                 trigger_error("Could not load theme at $themeDir. Exception: $e", E_USER_WARNING);
             }
+        }
+
+        if ($apcuEnabled) {
+            apcu_store(self::APCU_CACHE_KEY, $this->loadedThemepacks, 120);
         }
     }
 
@@ -44,6 +59,9 @@ class Themepacks implements \ArrayAccess
 
             rename($path, OPENVK_ROOT . "/themepacks/$tid");
             $this->loadedThemepacks[$tid] = $theme;
+            if (function_exists("apcu_enabled") && apcu_enabled()) {
+                apcu_delete(self::APCU_CACHE_KEY);
+            }
             return true;
         } catch (\Exception $e) {
             return false;
@@ -155,6 +173,9 @@ class Themepacks implements \ArrayAccess
 
         rmdir(OPENVK_ROOT . "/themepacks/$id");
         unset($loadedThemepacks[$id]);
+        if (function_exists("apcu_enabled") && apcu_enabled()) {
+            apcu_delete(self::APCU_CACHE_KEY);
+        }
         return true;
     }
 }

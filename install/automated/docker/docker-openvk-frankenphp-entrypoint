@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+cd /opt/openvk
+
+mkdir -p /opt/openvk/tmp/locales /opt/openvk/tmp/caddy/config /opt/openvk/tmp/caddy/data
+
+case "$1" in
+	frankenphp)
+		if [ "${OPENVK_SKIP_UPGRADE:-0}" != "1" ]; then
+			php /opt/openvk/openvkctl upgrade --no-interaction --quick
+		fi
+		;;
+esac
+
+exec "$@"

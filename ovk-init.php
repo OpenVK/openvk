@@ -222,7 +222,20 @@ function getLanguage(): string
 
 function getLanguages(): array
 {
-    return chandler_parse_yaml(OPENVK_ROOT . "/locales/list.yml")['list'];
+    $apcuEnabled = function_exists("apcu_enabled") && apcu_enabled();
+    if ($apcuEnabled) {
+        $cached = apcu_fetch("ovk_langs_v1", $hit);
+        if ($hit && is_array($cached)) {
+            return $cached;
+        }
+    }
+
+    $langs = chandler_parse_yaml(OPENVK_ROOT . "/locales/list.yml")['list'];
+    if ($apcuEnabled) {
+        apcu_store("ovk_langs_v1", $langs, 300);
+    }
+
+    return $langs;
 }
 
 function isLanguageAvailable($lg): bool
@@ -261,13 +274,20 @@ function getBrowsersLanguage(): array
 
 function eventdb(): ?DatabaseConnection
 {
+    static $edb = null;
+    static $initialized = false;
+    if ($initialized) {
+        return $edb;
+    }
+    $initialized = true;
+
     $conf = OPENVK_ROOT_CONF["openvk"]["credentials"]["eventDB"];
     if (!$conf["enable"]) {
-        return null;
+        return $edb = null;
     }
 
     $db = (object) $conf["database"];
-    return DatabaseConnection::connect([
+    return $edb = DatabaseConnection::connect([
         "dsn"      => $db->dsn,
         "user"     => $db->user,
         "password" => $db->password,

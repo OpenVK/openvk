@@ -42,11 +42,27 @@ final class WallPresenter extends OpenVKPresenter
 
     private function logPostsViewed(array &$posts, int $wall): void
     {
+        if (is_null($this->user->id) || empty($posts)) {
+            return;
+        }
+
+        $rows = [];
+        $profileId = $this->user->identity->getId();
+        $isGroup = $wall < 0;
+        $ownerAbs = abs($wall);
         $x = array_values($posts); # clone array (otherwise Nette DB objects will become kinda gay)
 
         foreach ($x as $post) {
-            $this->logPostView($post, $wall);
+            $rows[] = [
+                "profile"    => $profileId,
+                "post"       => $post->getId(),
+                "owner"      => $ownerAbs,
+                "group"      => $isGroup,
+                "subscribed" => $isGroup ? $post->getOwner()->getSubscriptionStatus($this->user->identity) : false,
+            ];
         }
+
+        $this->logEventsBatch("postView", $rows);
     }
 
     private function getWithAlienWallPostsPreference(): int
@@ -155,6 +171,7 @@ final class WallPresenter extends OpenVKPresenter
         $this->template->count   = $count;
         $this->template->type    = $type;
         $this->template->posts   = iterator_to_array($iterator);
+        Post::preloadMeta($this->template->posts, $this->user->identity, false, true);
         $this->template->archiveYears = $archiveYears;
         $this->template->archiveYear = $archiveYear;
         $this->template->paginatorConf = (object) [
@@ -315,6 +332,10 @@ final class WallPresenter extends OpenVKPresenter
             } else {
                 $this->template->posts[] = $post;
             }
+        }
+
+        if ($feedType === "post" && !empty($this->template->posts)) {
+            Post::preloadMeta($this->template->posts, $this->user->identity, false, true);
         }
     }
 

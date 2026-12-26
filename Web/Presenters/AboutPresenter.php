@@ -6,6 +6,7 @@ namespace openvk\Web\Presenters;
 
 use openvk\Web\Themes\Themepacks;
 use openvk\Web\Models\Repositories\{Users, Managers, Clubs, Posts};
+use openvk\Web\Util\Cache;
 use openvk\Web\Util\Localizator;
 use Chandler\Session\Session;
 
@@ -29,7 +30,11 @@ final class AboutPresenter extends OpenVKPresenter
             $this->redirect("/");
         }
 
-        $this->template->stats = (new Users())->getStatistics();
+        $this->template->stats = (object) Cache::remember(
+            "instance_stats",
+            60,
+            static fn(): array => (array) (new Users())->getStatistics()
+        );
     }
 
     public function renderRules(): void

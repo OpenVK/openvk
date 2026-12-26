@@ -86,10 +86,19 @@ class Post extends Postable
 
     public function getRepostCount(): int
     {
-        return $this->getRecord()
-                 ->related("attachments.attachable_id")
-                 ->where("attachable_type", get_class($this))
-                 ->count("*");
+        $id = $this->getRecord()->id;
+        $key = static::class . ":" . $id;
+        if (array_key_exists($key, self::$preloadedRepostsCount)) {
+            return self::$preloadedRepostsCount[$key];
+        }
+
+        return (int) DB::i()->getContext()
+            ->table("attachments")
+            ->where([
+                "attachable_id"   => $id,
+                "attachable_type" => static::class,
+            ])
+            ->count("*");
     }
 
     public function isPinned(): bool
@@ -668,11 +677,154 @@ class Post extends Postable
 
     public function getViews(): ?int
     {
+        $key = static::class . ":" . $this->getId();
+        if (array_key_exists($key, self::$preloadedViewsCount)) {
+            return self::$preloadedViewsCount[$key];
+        }
+
         $edb = eventdb();
         if (!$edb) {
             return null;
         }
 
         return $edb->getContext()->table('postViews')->where('post', $this->getId())->where('verified', 1)->count('*');
+    }
+
+    /**
+     * Batch-preloads post metadata (owners, wall owners, avatars, likes, comments, reposts, attachments, optional views)
+     * to eliminate N+1 SQL queries when rendering walls, feeds, and VK API wall.get responses.
+     *
+     * @param Post[] $posts
+     */
+    public static function preloadMeta(array $posts, ?User $viewer = null, bool $withViews = false, bool $withAvatars = true): void
+    {
+        if (empty($posts)) {
+            return;
+        }
+
+        $postIds = [];
+        $userIds = [];
+        $clubIds = [];
+        $model = static::class;
+
+        foreach ($posts as $post) {
+            if (!$post instanceof Post) {
+                continue;
+            }
+
+            $id = (int) $post->getId();
+            $postIds[$id] = $id;
+
+            $rec = $post->getRecord();
+            $ownerId = (int) $rec->owner;
+            if ($ownerId > 0) {
+                $userIds[$ownerId] = $ownerId;
+            } elseif ($ownerId < 0) {
+                $clubIds[-$ownerId] = -$ownerId;
+            }
+
+            $wallId = (int) $rec->wall;
+            if ($wallId > 0) {
+                $userIds[$wallId] = $wallId;
+            } elseif ($wallId < 0) {
+                $clubIds[-$wallId] = -$wallId;
+            }
+        }
+
+        if (empty($postIds)) {
+            return;
+        }
+
+        $postIdsList = array_values($postIds);
+
+        if (!empty($userIds)) {
+            $hydratedUsers = (new Users())->getByIds(array_values($userIds));
+            if ($withAvatars && !empty($hydratedUsers)) {
+                User::preloadAvatars($hydratedUsers);
+            }
+        }
+        if (!empty($clubIds)) {
+            (new Clubs())->getByIds(array_values($clubIds));
+        }
+
+        $conn = DB::i()->getConnection();
+
+        // Initialize defaults so posts with 0 rows never fall back to per-post queries
+        $viewerId = $viewer?->getId();
+        foreach ($postIdsList as $pid) {
+            $k = "{$model}:{$pid}";
+            self::$preloadedLikesCount[$k] = 0;
+            self::$preloadedCommentsCount[$k] = 0;
+            self::$preloadedRepostsCount[$k] = 0;
+            self::$preloadedAttachments[$k] = [];
+            if ($viewerId !== null) {
+                self::$preloadedUserLikes["{$k}:{$viewerId}"] = false;
+            }
+        }
+
+        foreach ($conn->query(
+            "SELECT `target`, COUNT(DISTINCT `origin`) AS `cnt` FROM `likes` WHERE `model` = ? AND `target` IN (?) GROUP BY `target`",
+            $model,
+            $postIdsList
+        ) as $row) {
+            self::$preloadedLikesCount["{$model}:{$row->target}"] = (int) $row->cnt;
+        }
+
+        if ($viewerId !== null) {
+            foreach ($conn->query(
+                "SELECT `target` FROM `likes` WHERE `origin` = ? AND `model` = ? AND `target` IN (?)",
+                $viewerId,
+                $model,
+                $postIdsList
+            ) as $row) {
+                self::$preloadedUserLikes["{$model}:{$row->target}:{$viewerId}"] = true;
+            }
+        }
+
+        foreach ($conn->query(
+            "SELECT `target`, COUNT(*) AS `cnt` FROM `comments` WHERE `model` = ? AND `deleted` = 0 AND `target` IN (?) GROUP BY `target`",
+            $model,
+            $postIdsList
+        ) as $row) {
+            self::$preloadedCommentsCount["{$model}:{$row->target}"] = (int) $row->cnt;
+        }
+
+        foreach ($conn->query(
+            "SELECT `attachable_id`, COUNT(*) AS `cnt` FROM `attachments` WHERE `attachable_type` = ? AND `attachable_id` IN (?) GROUP BY `attachable_id`",
+            $model,
+            $postIdsList
+        ) as $row) {
+            self::$preloadedRepostsCount["{$model}:{$row->attachable_id}"] = (int) $row->cnt;
+        }
+
+        foreach ($conn->query(
+            "SELECT `target_id`, `attachable_type`, `attachable_id` FROM `attachments` WHERE `target_type` = ? AND `target_id` IN (?)",
+            $model,
+            $postIdsList
+        ) as $row) {
+            self::$preloadedAttachments["{$model}:{$row->target_id}"][] = [
+                "attachable_type" => (string) $row->attachable_type,
+                "attachable_id"   => (int) $row->attachable_id,
+            ];
+        }
+
+        if ($withViews) {
+            $edb = eventdb();
+            if (!$edb) {
+                foreach ($postIdsList as $pid) {
+                    self::$preloadedViewsCount["{$model}:{$pid}"] = null;
+                }
+            } else {
+                foreach ($postIdsList as $pid) {
+                    self::$preloadedViewsCount["{$model}:{$pid}"] = 0;
+                }
+                foreach ($edb->getConnection()->query(
+                    "SELECT `post`, COUNT(*) AS `cnt` FROM `postViews` WHERE `verified` = 1 AND `post` IN (?) GROUP BY `post`",
+                    $postIdsList
+                ) as $row) {
+                    self::$preloadedViewsCount["{$model}:{$row->post}"] = (int) $row->cnt;
+                }
+            }
+        }
     }
 }

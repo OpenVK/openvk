@@ -12,7 +12,8 @@ use Latte\Engine as TemplatingEngine;
 use Nette\InvalidStateException as ISE;
 use openvk\Web\Models\Entities\IP;
 use openvk\Web\Themes\Themepacks;
-use openvk\Web\Models\Repositories\{IPs, Users, APITokens, Tickets, Reports, CurrentUser, Posts};
+use openvk\Web\Models\Repositories\{IPs, Users, Clubs, APITokens, Tickets, Reports, CurrentUser, Posts};
+use openvk\Web\Util\Cache;
 use openvk\Web\Util\IMBroker;
 use openvk\Web\Util\ModerationContext;
 use openvk\Web\Util\RateLimiter;
@@ -167,7 +168,7 @@ abstract class OpenVKPresenter extends SimplePresenter
             return ($action === "register" || $action === "login");
         }
 
-        return (bool) $this->user->raw->can($action)->model($model)->whichBelongsTo($context === -1 ? null : $context);
+        return $this->user->identity->canPerform($action, $model, $context === -1 ? null : $context);
     }
 
     protected function assertPermission(string $model, string $action, int $context, bool $throw = false): void
@@ -236,6 +237,45 @@ abstract class OpenVKPresenter extends SimplePresenter
         return true;
     }
 
+    protected function logEventsBatch(string $type, array $rows): bool
+    {
+        if (empty($rows)) {
+            return true;
+        }
+
+        $db = eventdb();
+        if (!$db) {
+            return false;
+        }
+
+        $now = time();
+        $first = array_merge([
+            "timestamp" => $now,
+            "verified"  => 1,
+        ], $rows[0]);
+        $colKeys = array_keys($first);
+        $columns = implode(", ", array_map(static function ($col) {
+            return "`" . addslashes($col) . "`";
+        }, $colKeys));
+
+        $tuples = [];
+        foreach ($rows as $row) {
+            $data = array_merge([
+                "timestamp" => $now,
+                "verified"  => 1,
+            ], $row);
+            $values = [];
+            foreach ($colKeys as $key) {
+                $values[] = "'" . addslashes((string) (int) ($data[$key] ?? 0)) . "'";
+            }
+            $tuples[] = "(" . implode(", ", $values) . ")";
+        }
+
+        $db->getConnection()->query("INSERT INTO " . $type . "s($columns) VALUES " . implode(", ", $tuples) . ";");
+
+        return true;
+    }
+
     /**
      * @override
      */
@@ -246,7 +286,16 @@ abstract class OpenVKPresenter extends SimplePresenter
 
     public function getTemplatingEngine(): TemplatingEngine
     {
-        $latte = parent::getTemplatingEngine();
+        if (CHANDLER_ROOT_CONF["debug"] ?? false) {
+            $latte = parent::getTemplatingEngine();
+        } else {
+            $latte = new TemplatingEngine();
+            $latte->setTempDirectory(CHANDLER_ROOT . "/tmp/cache/templates");
+            $latte->setAutoRefresh(false);
+            $latte->addExtension(new \Latte\Essential\RawPhpExtension());
+            $latte->addExtension(new \Chandler\MVC\Latte\ChandlerExtension(static::class));
+        }
+
         $latte->addExtension(new \Latte\Essential\TranslatorExtension(tr(...)));
 
         return $latte;
@@ -269,15 +318,29 @@ abstract class OpenVKPresenter extends SimplePresenter
         $userValidated = 0;
         $cacheTime     = OPENVK_ROOT_CONF["openvk"]["preferences"]["nginxCacheTime"] ?? 0;
 
-        if (OPENVK_ROOT_CONF['openvk']['preferences']['news']['show']) {
-            $post = (new Posts())->getPostsFromUsersWall(-OPENVK_ROOT_CONF['openvk']['preferences']['news']['groupId'], 1, 1);
-            $post = iterator_to_array($post)[0];
+        $isSubPresenter = ($this->getCaller() !== "libchandler:absolute.0");
 
-            $text = wordwrap($post->getText(false), 150, '\n', false);
-            $text = explode('\n', $text)[0];
+        if (!$isSubPresenter && OPENVK_ROOT_CONF['openvk']['preferences']['news']['show']) {
+            $groupId = (int) OPENVK_ROOT_CONF['openvk']['preferences']['news']['groupId'];
+            $news = Cache::remember("news_banner:{$groupId}", 120, static function () use ($groupId): ?array {
+                $posts = iterator_to_array((new Posts())->getPostsFromUsersWall(-$groupId, 1, 1));
+                if (empty($posts)) {
+                    return null;
+                }
+                $post = $posts[0];
+                $text = wordwrap($post->getText(false), 150, '\n', false);
+                $text = explode('\n', $text)[0];
 
-            $this->template->newsText = $text;
-            $this->template->newsLink = '/wall' . $post->getPrettyId();
+                return [
+                    "text" => $text,
+                    "link" => '/wall' . $post->getPrettyId(),
+                ];
+            });
+
+            if (is_array($news)) {
+                $this->template->newsText = $news["text"];
+                $this->template->newsLink = $news["link"];
+            }
         }
 
         if (!is_null($user)) {
@@ -333,51 +396,87 @@ abstract class OpenVKPresenter extends SimplePresenter
 
             $userValidated = 1;
             $cacheTime     = 0; # Force no cache
-            if (!property_exists($this, 'silent') && $this->user->identity->onlineStatus() == 0 && !($this->user->identity->isDeleted() || $this->user->identity->isBanned())) {
-                $wasOnline = $this->user->identity->isOnline();
-                $this->user->identity->setOnline(time());
-                $this->user->identity->setClient_name(null);
-                $this->user->identity->save(false);
+            if (!$isSubPresenter) {
+                if (!property_exists($this, 'silent') && $this->user->identity->onlineStatus() == 0 && !($this->user->identity->isDeleted() || $this->user->identity->isBanned())) {
+                    $now = time();
+                    $lastOnline = $this->user->identity->getOnline()->timestamp();
+                    $wasOnline = ($now - $lastOnline) <= 300;
+                    $needsDbUpdate = ($now - $lastOnline) >= 60 || $this->user->identity->getOnlinePlatform() !== null;
 
-                if (!$wasOnline) {
-                    IMBroker::i()->setUserOnline($this->user->id);
-                } else {
-                    IMBroker::i()->touchUserOnline($this->user->id);
+                    if ($needsDbUpdate) {
+                        $this->user->identity->setOnline($now);
+                        $this->user->identity->setClient_name(null);
+                        $this->user->identity->save(false);
+                    }
+
+                    if ($needsDbUpdate && !empty(OPENVK_ROOT_CONF["openvk"]["credentials"]["im"]["enable"])) {
+                        if (!$wasOnline) {
+                            IMBroker::i()->setUserOnline($this->user->id);
+                        } else {
+                            IMBroker::i()->touchUserOnline($this->user->id);
+                        }
+                    }
                 }
-            }
 
-            $this->template->ticketAnsweredCount = (new Tickets())->getTicketsCountByUserId($this->user->id, 1);
-            if ($user->can("write")->model("openvk\Web\Models\Entities\TicketReply")->whichBelongsTo(0)) {
-                $this->template->helpdeskTicketNotAnsweredCount = (new Tickets())->getTicketCount(0);
-                $this->template->reportNotAnsweredCount = (new Reports())->getReportsCount(0);
-            }
+                $userId = $this->user->id;
+                $this->template->ticketAnsweredCount = (int) Cache::remember(
+                    "tickets_answered:{$userId}",
+                    60,
+                    static fn(): int => (new Tickets())->getTicketsCountByUserId($userId, 1)
+                );
+                $canReplyTickets = $this->user->identity->canPerform("write", "openvk\Web\Models\Entities\TicketReply", 0);
+                $canAdminReports = $this->user->identity->canPerform("admin", "openvk\Web\Models\Entities\Report", 0);
+                if ($canReplyTickets) {
+                    $this->template->helpdeskTicketNotAnsweredCount = (int) Cache::remember(
+                        "tickets_open_count",
+                        60,
+                        static fn(): int => (new Tickets())->getTicketCount(0)
+                    );
+                }
 
-            if ($user->can("admin")->model("openvk\Web\Models\Entities\Report")->whichBelongsTo(0)) {
-                $this->template->reportNotAnsweredCount = (new Reports())->getReportsCount(0);
-            }
+                if ($canReplyTickets || $canAdminReports) {
+                    $this->template->reportNotAnsweredCount = (int) Cache::remember(
+                        "reports_open_count",
+                        60,
+                        static fn(): int => (new Reports())->getReportsCount(0)
+                    );
+                }
 
-            $bdays = $this->user->identity->getFriendsBday(true);
-            if (sizeof($bdays) == 0) {
-                $bdays = $this->user->identity->getFriendsBday(false);
-            }
+                $bdays = $this->user->identity->getFriendsBday(true);
+                if (sizeof($bdays) == 0) {
+                    $bdays = $this->user->identity->getFriendsBday(false);
+                }
 
-            if (sizeof($bdays) > 0) {
-                $this->template->showBday = true;
-                $this->template->isBdayToday = $bdays["isToday"];
-                $this->template->bdayUsers = $bdays["users"];
-                $this->template->bdayCount = sizeof($bdays["users"]);
-            } else {
-                $this->template->showBday = false;
-            }
+                if (sizeof($bdays) > 0) {
+                    $this->template->showBday = true;
+                    $this->template->isBdayToday = $bdays["isToday"];
+                    $this->template->bdayUsers = $bdays["users"];
+                    $this->template->bdayCount = sizeof($bdays["users"]);
+                } else {
+                    $this->template->showBday = false;
+                }
 
-            $uevents = iterator_to_array($this->user->identity->getUpcomingEvents());
-            $ueventsCount = sizeof($uevents);
-            if ($ueventsCount > 0) {
-                $this->template->showUEvents = true;
-                $this->template->uEvents = $uevents;
-                $this->template->uEventsCount = $ueventsCount;
-            } else {
-                $this->template->showUEvents = false;
+                $ueventIds = Cache::remember(
+                    "upcoming_events:{$userId}",
+                    300,
+                    function (): array {
+                        $ids = [];
+                        foreach ($this->user->identity->getUpcomingEvents() as $event) {
+                            $ids[] = $event->getId();
+                        }
+
+                        return $ids;
+                    }
+                );
+                $uevents = empty($ueventIds) ? [] : (new Clubs())->getByIds($ueventIds);
+                $ueventsCount = sizeof($uevents);
+                if ($ueventsCount > 0) {
+                    $this->template->showUEvents = true;
+                    $this->template->uEvents = $uevents;
+                    $this->template->uEventsCount = $ueventsCount;
+                } else {
+                    $this->template->showUEvents = false;
+                }
             }
         } else {
             $this->user = (object) [];
@@ -421,14 +520,36 @@ abstract class OpenVKPresenter extends SimplePresenter
     {
         parent::onBeforeRender();
 
-        $whichbrowser = new WhichBrowser\Parser(getallheaders());
         $featurephonetheme = OPENVK_ROOT_CONF["openvk"]["preferences"]["defaultFeaturePhoneTheme"];
         $mobiletheme = OPENVK_ROOT_CONF["openvk"]["preferences"]["defaultMobileTheme"];
 
-        if ($featurephonetheme && $this->isOldThing($whichbrowser) && Session::i()->get("_tempTheme") == null) {
-            $this->setSessionTheme($featurephonetheme);
-        } elseif ($mobiletheme && $whichbrowser->isType('mobile') && Session::i()->get("_tempTheme") == null) {
-            $this->setSessionTheme($mobiletheme);
+        if (($featurephonetheme || $mobiletheme) && Session::i()->get("_tempTheme") == null && Session::i()->get("_sessionTheme") == null) {
+            $uaHash = md5($_SERVER["HTTP_USER_AGENT"] ?? "");
+            $apcuEnabled = function_exists("apcu_enabled") && apcu_enabled();
+            $apcuKey = "ovk_ua_type_{$uaHash}";
+            $uaHit = false;
+            $deviceInfo = $apcuEnabled ? apcu_fetch($apcuKey, $uaHit) : false;
+
+            if (!$uaHit || !is_array($deviceInfo)) {
+                $deviceInfo = Cache::remember("ua_type:{$uaHash}", 3600, function (): array {
+                    $whichbrowser = new WhichBrowser\Parser(getallheaders());
+
+                    return [
+                        "isOld"    => $this->isOldThing($whichbrowser),
+                        "isMobile" => $whichbrowser->isType('mobile'),
+                    ];
+                });
+
+                if ($apcuEnabled && is_array($deviceInfo)) {
+                    apcu_store($apcuKey, $deviceInfo, 3600);
+                }
+            }
+
+            if ($featurephonetheme && !empty($deviceInfo["isOld"])) {
+                $this->setSessionTheme($featurephonetheme);
+            } elseif ($mobiletheme && !empty($deviceInfo["isMobile"])) {
+                $this->setSessionTheme($mobiletheme);
+            }
         }
 
         $theme = null;

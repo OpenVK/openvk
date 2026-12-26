@@ -59,6 +59,11 @@ class User extends RowModel
     /* aggressive caching */
     private $_avatarAlbum = null;
     private $_avatarPhoto = false; // false - not resolved, null - no avatar
+    private ?ChandlerUser $_chandlerUser = null;
+    private array $_relCountCache = [];
+    private static array $aclLocalCache = [];
+
+    private static array $sqlCache = [];
 
     protected function _abstractRelationGenerator(string $filename, int $page = 1, int $limit = 6): \Traversable
     {
@@ -66,31 +71,38 @@ class User extends RowModel
         $page   = max(1, $page);
         $limit  = max(1, $limit);
         $offset = ($page - 1) * $limit;
-        $query  = "SELECT id FROM\n" . file_get_contents(__DIR__ . "/../sql/$filename.tsql");
-        $query .= "\n LIMIT " . $limit . " OFFSET " . $offset;
+        $query  = self::$sqlCache[$filename] ??= file_get_contents(__DIR__ . "/../sql/$filename.tsql");
+        $query  = "SELECT id FROM\n" . $query . "\n LIMIT " . $limit . " OFFSET " . $offset;
 
         $ids = [];
         $rels = DatabaseConnection::i()->getConnection()->query($query, $id, $id);
         foreach ($rels as $rel) {
-            $rel = (new Users())->get($rel->id);
-            if (!$rel) {
-                continue;
+            $relId = (int) $rel->id;
+            if (!isset($ids[$relId])) {
+                $ids[$relId] = $relId;
             }
-            if (in_array($rel->getId(), $ids)) {
-                continue;
-            }
-            $ids[] = $rel->getId();
+        }
 
+        if (empty($ids)) {
+            return;
+        }
+
+        foreach ((new Users())->getByIds(array_values($ids)) as $rel) {
             yield $rel;
         }
     }
 
     protected function _abstractRelationCount(string $filename): int
     {
-        $id    = $this->getId();
-        $query = "SELECT COUNT(*) AS cnt FROM\n" . file_get_contents(__DIR__ . "/../sql/$filename.tsql");
+        if (array_key_exists($filename, $this->_relCountCache)) {
+            return $this->_relCountCache[$filename];
+        }
 
-        return (int) DatabaseConnection::i()->getConnection()->query($query, $id, $id)->fetch()->cnt;
+        $id    = $this->getId();
+        $query = self::$sqlCache[$filename] ??= file_get_contents(__DIR__ . "/../sql/$filename.tsql");
+        $query = "SELECT COUNT(*) AS cnt FROM\n" . $query;
+
+        return $this->_relCountCache[$filename] = (int) DatabaseConnection::i()->getConnection()->query($query, $id, $id)->fetch()->cnt;
     }
 
     public function getId(): int
@@ -135,7 +147,23 @@ class User extends RowModel
 
     public function getChandlerUser(): ChandlerUser
     {
-        return new ChandlerUser($this->getRecord()->ref("ChandlerUsers", "user"));
+        return $this->_chandlerUser ??= new ChandlerUser($this->getRecord()->ref("ChandlerUsers", "user"));
+    }
+
+    public function canPerform(string $action, string $model, ?int $context = null): bool
+    {
+        $guid = $this->getChandlerGUID();
+        $ctxKey = $context === null ? "null" : (string) $context;
+        $key = "{$guid}:{$action}:{$model}:{$ctxKey}";
+        if (array_key_exists($key, self::$aclLocalCache)) {
+            return self::$aclLocalCache[$key];
+        }
+
+        $res = (bool) Cache::remember("acl:" . md5($key), 60, function () use ($action, $model, $context): int {
+            return $this->getChandlerUser()->can($action)->model($model)->whichBelongsTo($context) ? 1 : 0;
+        });
+
+        return self::$aclLocalCache[$key] = $res;
     }
 
     public function getURL(bool $trimBackslash = false): string
@@ -205,9 +233,81 @@ class User extends RowModel
 
         $avAlbum  = $this->getAvatarAlbum();
         $avCount  = $avAlbum->getPhotosCount();
+        if ($avCount === 0) {
+            return $this->_avatarPhoto = null;
+        }
         $avPhotos = $avAlbum->getPhotos($avCount, 1);
 
         return $this->_avatarPhoto = iterator_to_array($avPhotos)[0] ?? null;
+    }
+
+    /**
+     * Batch-preloads avatar albums and latest avatar photos for multiple users in 2-3 SQL queries.
+     *
+     * @param User[] $users
+     */
+    public static function preloadAvatars(array $users): void
+    {
+        $pending = [];
+        foreach ($users as $u) {
+            if (!$u instanceof User || $u->_avatarPhoto !== false) {
+                continue;
+            }
+            $pending[$u->getId()] = $u;
+        }
+
+        if (empty($pending)) {
+            return;
+        }
+
+        $albumsByOwner = (new Albums())->getAvatarAlbumsByOwnerIds(array_keys($pending));
+        $albumToUsers = [];
+        $albumIds = [];
+
+        foreach ($pending as $uid => $u) {
+            if (!isset($albumsByOwner[$uid])) {
+                // User has never created an avatar album -> no avatar; avoid INSERT on read path.
+                $u->_avatarPhoto = null;
+                continue;
+            }
+            $album = $albumsByOwner[$uid];
+            $u->_avatarAlbum = $album;
+            $aid = $album->getId();
+            $albumIds[$aid] = $aid;
+            $albumToUsers[$aid][] = $u;
+        }
+
+        if (empty($albumIds)) {
+            return;
+        }
+
+        $conn = DatabaseConnection::i()->getConnection();
+        $mediaByAlbum = [];
+        $photoIds = [];
+        foreach ($conn->query(
+            "SELECT `collection`, MAX(`media`) AS `media` FROM `album_relations` WHERE `collection` IN (?) GROUP BY `collection`",
+            array_values($albumIds)
+        ) as $row) {
+            $cid = (int) $row->collection;
+            $mid = (int) $row->media;
+            $mediaByAlbum[$cid] = $mid;
+            $photoIds[$mid] = $mid;
+        }
+
+        $photosById = [];
+        if (!empty($photoIds)) {
+            foreach ((new Photos())->getByIds(array_values($photoIds)) as $photo) {
+                $photosById[$photo->getId()] = $photo;
+            }
+        }
+
+        foreach ($albumToUsers as $aid => $userList) {
+            $mid = $mediaByAlbum[$aid] ?? null;
+            $photo = $mid !== null ? ($photosById[$mid] ?? null) : null;
+            foreach ($userList as $u) {
+                $u->_avatarPhoto = $photo;
+            }
+        }
     }
 
     public function getFirstName(bool $pristine = false): string
@@ -1039,6 +1139,11 @@ class User extends RowModel
 
     public function getClubCount(bool $admin = false, bool $andEvents = false, bool $messagesEnabled = false): int
     {
+        $cacheKey = "club_count:" . ($admin ? 1 : 0) . ":" . ($andEvents ? 1 : 0) . ":" . ($messagesEnabled ? 1 : 0);
+        if (array_key_exists($cacheKey, $this->_relCountCache)) {
+            return $this->_relCountCache[$cacheKey];
+        }
+
         if ($admin) {
             $id    = $this->getId();
             $query = "SELECT COUNT(*) AS `cnt` FROM (SELECT `g`.`id` FROM `groups` AS `g` WHERE `g`.`owner` = ? ";
@@ -1053,7 +1158,7 @@ class User extends RowModel
             }
             $query .= ") u0;";
 
-            return (int) DatabaseConnection::i()->getConnection()->query($query, $id, $id)->fetch()->cnt;
+            return $this->_relCountCache[$cacheKey] = (int) DatabaseConnection::i()->getConnection()->query($query, $id, $id)->fetch()->cnt;
         } else {
             $sel = $this->getRecord()->related("subscriptions.follower");
             $sel = $sel->where("model", "openvk\\Web\\Models\\Entities\\Club")
@@ -1064,7 +1169,7 @@ class User extends RowModel
                 $sel = $sel->where("target IN (SELECT id FROM groups WHERE is_messages_enabled = 1 AND deleted = 0 AND block_reason IS NULL)");
             }
 
-            return sizeof($sel);
+            return $this->_relCountCache[$cacheKey] = sizeof($sel);
         }
     }
 
@@ -1193,7 +1298,11 @@ class User extends RowModel
 
     public function getGiftCount(): int
     {
-        return $this->getRecord()->related("gift_user_relations.receiver")->count("*");
+        if (array_key_exists("gifts", $this->_relCountCache)) {
+            return $this->_relCountCache["gifts"];
+        }
+
+        return $this->_relCountCache["gifts"] = $this->getRecord()->related("gift_user_relations.receiver")->count("*");
     }
 
     public function get2faBackupCodes(): \Traversable
@@ -1698,7 +1807,7 @@ class User extends RowModel
 
     public function isAdmin(): bool
     {
-        return $this->getChandlerUser()->can("access")->model("admin")->whichBelongsTo(null);
+        return $this->canPerform("access", "admin", null);
     }
 
     public function canSeeTracy(): bool

@@ -9,10 +9,19 @@ use Wkhooy\ObsceneCensorRus;
 
 trait TRichText
 {
+    private ?string $_rtRawHtml = null;
+    private ?string $_rtCachedHtml = null;
+    private ?string $_rtRawPlain = null;
+    private ?string $_rtCachedPlain = null;
+
     private function formatEmojis(string $text): string
     {
         $contentColumn = property_exists($this, "overrideContentColumn") ? $this->overrideContentColumn : "content";
         if (iconv_strlen($this->getRecord()->{$contentColumn}) > OPENVK_ROOT_CONF["openvk"]["preferences"]["wall"]["postSizes"]["emojiProcessingLimit"]) {
+            return $text;
+        }
+
+        if (!preg_match('/[\x{2000}-\x{32FF}\x{FE00}-\x{FE0F}\x{1F000}-\x{1FFFF}]/u', $text)) {
             return $text;
         }
 
@@ -132,9 +141,20 @@ trait TRichText
     public function getText(bool $html = true): string
     {
         $contentColumn = property_exists($this, "overrideContentColumn") ? $this->overrideContentColumn : "content";
+        $raw = (string) $this->getRecord()->{$contentColumn};
 
-        $text = htmlspecialchars($this->getRecord()->{$contentColumn}, ENT_DISALLOWED | ENT_XHTML);
-        $proc = iconv_strlen($this->getRecord()->{$contentColumn}) <= OPENVK_ROOT_CONF["openvk"]["preferences"]["wall"]["postSizes"]["processingLimit"];
+        if ($html) {
+            if ($this->_rtRawHtml === $raw && $this->_rtCachedHtml !== null) {
+                return $this->_rtCachedHtml;
+            }
+        } else {
+            if ($this->_rtRawPlain === $raw && $this->_rtCachedPlain !== null) {
+                return $this->_rtCachedPlain;
+            }
+        }
+
+        $text = htmlspecialchars($raw, ENT_DISALLOWED | ENT_XHTML);
+        $proc = iconv_strlen($raw) <= OPENVK_ROOT_CONF["openvk"]["preferences"]["wall"]["postSizes"]["processingLimit"];
         if ($html) {
             if ($proc) {
                 $text = $this->formatLinks($text);
@@ -163,6 +183,14 @@ trait TRichText
 
         if (OPENVK_ROOT_CONF["openvk"]["preferences"]["wall"]["christian"]) {
             ObsceneCensorRus::filterText($text);
+        }
+
+        if ($html) {
+            $this->_rtRawHtml = $raw;
+            $this->_rtCachedHtml = $text;
+        } else {
+            $this->_rtRawPlain = $raw;
+            $this->_rtCachedPlain = $text;
         }
 
         return $text;

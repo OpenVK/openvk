@@ -332,6 +332,17 @@ final class SupportPresenter extends OpenVKPresenter
             $this->notFound();
         }
 
+        $apcuEnabled = function_exists("apcu_enabled") && apcu_enabled();
+        $apcuKey = "ovk_kb_" . md5($file) . "_" . filemtime($file);
+        if ($apcuEnabled) {
+            $cached = apcu_fetch($apcuKey, $hit);
+            if ($hit && is_array($cached)) {
+                $this->template->heading = $cached["heading"];
+                $this->template->content = $cached["content"];
+                return;
+            }
+        }
+
         $lines = file($file);
         if (!preg_match("%^OpenVK-KB-Heading: (.+)$%", $lines[0], $matches)) {
             $heading = "Article $name";
@@ -343,8 +354,13 @@ final class SupportPresenter extends OpenVKPresenter
         $content = implode($lines);
 
         $parser = new Parsedown();
+        $parsedContent = $parser->text($content);
+        if ($apcuEnabled) {
+            apcu_store($apcuKey, ["heading" => $heading, "content" => $parsedContent], 3600);
+        }
+
         $this->template->heading = $heading;
-        $this->template->content = $parser->text($content);
+        $this->template->content = $parsedContent;
     }
 
     public function renderDeleteComment(int $id): void
