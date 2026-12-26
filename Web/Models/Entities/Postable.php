@@ -38,6 +38,22 @@ abstract class Postable extends Attachable
      */
     protected bool $accessKeyProvided = false;
 
+    protected static array $preloadedLikesCount = [];
+    protected static array $preloadedUserLikes = [];
+    protected static array $preloadedCommentsCount = [];
+    protected static array $preloadedRepostsCount = [];
+    protected static array $preloadedViewsCount = [];
+
+    protected function hasColumn(string $name): bool
+    {
+        $record = $this->getRecord();
+        if ($record === null) {
+            return false;
+        }
+
+        return array_key_exists($name, $record->toArray());
+    }
+
     public const COMMENTABLE_EVERYBODY = 0;
     public const COMMENTABLE_FRIENDS = 1;
     public const COMMENTABLE_ONLY_ME = 2;
@@ -167,6 +183,11 @@ abstract class Postable extends Attachable
 
     public function getCommentsCount(): int
     {
+        $key = static::class . ":" . $this->getRecord()->id;
+        if (array_key_exists($key, self::$preloadedCommentsCount)) {
+            return self::$preloadedCommentsCount[$key];
+        }
+
         return (new Comments())->getCommentsCountByTarget($this);
     }
 
@@ -177,6 +198,11 @@ abstract class Postable extends Attachable
 
     public function getLikesCount(): int
     {
+        $key = static::class . ":" . $this->getRecord()->id;
+        if (array_key_exists($key, self::$preloadedLikesCount)) {
+            return self::$preloadedLikesCount[$key];
+        }
+
         return DB::i()->getContext()->table("likes")->where([
             "model"  => static::class,
             "target" => $this->getRecord()->id,
@@ -240,11 +266,7 @@ abstract class Postable extends Attachable
 
     public function isPrivate(): bool
     {
-        try {
-            return (bool) $this->getRecord()->unlisted;
-        } catch (\Nette\MemberAccessException $e) {
-            return false;
-        }
+        return $this->hasColumn("unlisted") ? (bool) $this->getRecord()->unlisted : false;
     }
 
     public function isUnlisted(): bool
@@ -254,11 +276,7 @@ abstract class Postable extends Attachable
 
     public function isAnonymous(): bool
     {
-        try {
-            return (bool) $this->getRecord()->anonymous;
-        } catch (\Nette\MemberAccessException $e) {
-            return false;
-        }
+        return $this->hasColumn("anonymous") ? (bool) $this->getRecord()->anonymous : false;
     }
 
     public function makeNotUnlisted(): void
@@ -269,10 +287,16 @@ abstract class Postable extends Attachable
 
     public function toggleLike(User $user): bool
     {
+        $id = $this->getRecord()->id;
+        unset(
+            self::$preloadedLikesCount[static::class . ":" . $id],
+            self::$preloadedUserLikes[static::class . ":" . $id . ":" . $user->getId()]
+        );
+
         $searchData = [
             "origin" => $user->getId(),
             "model"  => static::class,
-            "target" => $this->getRecord()->id,
+            "target" => $id,
         ];
 
         if (DB::i()->getContext()->table("likes")->where($searchData)->count("*") > 0) {
@@ -286,10 +310,16 @@ abstract class Postable extends Attachable
 
     public function setLike(bool $liked, User $user): void
     {
+        $id = $this->getRecord()->id;
+        unset(
+            self::$preloadedLikesCount[static::class . ":" . $id],
+            self::$preloadedUserLikes[static::class . ":" . $id . ":" . $user->getId()]
+        );
+
         $searchData = [
             "origin" => $user->getId(),
             "model"  => static::class,
-            "target" => $this->getRecord()->id,
+            "target" => $id,
         ];
 
         if ($liked) {
@@ -305,10 +335,16 @@ abstract class Postable extends Attachable
 
     public function hasLikeFrom(User $user): bool
     {
+        $id = $this->getRecord()->id;
+        $key = static::class . ":" . $id . ":" . $user->getId();
+        if (array_key_exists($key, self::$preloadedUserLikes)) {
+            return self::$preloadedUserLikes[$key];
+        }
+
         $searchData = [
             "origin" => $user->getId(),
             "model"  => static::class,
-            "target" => $this->getRecord()->id,
+            "target" => $id,
         ];
 
         return DB::i()->getContext()->table("likes")->where($searchData)->count("*") > 0;
@@ -387,15 +423,11 @@ abstract class Postable extends Attachable
 
     public function isCommentsClosed(): bool
     {
-        $can = 0;
-
-        try {
-            $can = (int) $this->getRecord()->comment_status;
-        } catch (\Nette\MemberAccessException $e) {
+        if (!$this->hasColumn("comment_status")) {
             return false;
         }
 
-        return $can != Postable::COMMENTABLE_EVERYBODY;
+        return ((int) $this->getRecord()->comment_status) != Postable::COMMENTABLE_EVERYBODY;
     }
 
     // TODO: $forFriendOnly
@@ -432,13 +464,11 @@ abstract class Postable extends Attachable
             return false;
         }
 
-        $can = 0;
-
-        try {
-            $can = (int) $this->getRecord()->comment_status;
-        } catch (\Nette\MemberAccessException $e) {
+        if (!$this->hasColumn("comment_status")) {
             return true;
         }
+
+        $can = (int) $this->getRecord()->comment_status;
 
         if ($can == Postable::COMMENTABLE_EVERYBODY) {
             return true;

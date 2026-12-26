@@ -111,6 +111,7 @@ final class Wall extends VKAPIRequestHandler
         }
 
         $iteratorv = iterator_to_array($iteratorv);
+        Post::preloadMeta($iteratorv, $this->getUser(), true, false);
 
         foreach ($iteratorv as $post) {
             $from_id = get_class($post->getOwner()) == "openvk\Web\Models\Entities\Club" ? $post->getOwner()->getId() * (-1) : $post->getOwner()->getId();

@@ -10,6 +10,8 @@ use Chandler\Database\DatabaseConnection;
 
 trait TAttachmentHost
 {
+    protected static array $preloadedAttachments = [];
+
     private function composeAttachmentRequestData(Attachable $attachment): array
     {
         return [
@@ -22,6 +24,18 @@ trait TAttachmentHost
 
     public function getChildren(): \Traversable
     {
+        $key = static::class . ":" . $this->getId();
+        if (array_key_exists($key, self::$preloadedAttachments)) {
+            foreach (self::$preloadedAttachments[$key] as $rel) {
+                $repoName = $rel["attachable_type"] . "s";
+                $repoName = str_replace("Entities", "Repositories", $repoName);
+                $repo     = new $repoName();
+
+                yield $repo->get((int) $rel["attachable_id"]);
+            }
+            return;
+        }
+
         $sel = DatabaseConnection::i()->getContext()
                                       ->table("attachments")
                                       ->where("target_id", $this->getId())
@@ -79,6 +93,7 @@ trait TAttachmentHost
 
     public function attach(Attachable $attachment): void
     {
+        unset(self::$preloadedAttachments[static::class . ":" . $this->getId()]);
         DatabaseConnection::i()->getContext()
                                ->table("attachments")
                                ->insert($this->composeAttachmentRequestData($attachment));
@@ -86,6 +101,7 @@ trait TAttachmentHost
 
     public function detach(Attachable $attachment): bool
     {
+        unset(self::$preloadedAttachments[static::class . ":" . $this->getId()]);
         $res = DatabaseConnection::i()->getContext()
                                ->table("attachments")
                                ->where($this->composeAttachmentRequestData($attachment))
@@ -96,6 +112,7 @@ trait TAttachmentHost
 
     public function unwire(): void
     {
+        unset(self::$preloadedAttachments[static::class . ":" . $this->getId()]);
         $this->getRecord()
                     ->related("attachments.target_id")
                     ->where("attachments.target_type", get_class($this))
