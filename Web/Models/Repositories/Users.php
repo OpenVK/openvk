@@ -39,11 +39,36 @@ class Users
 
     public function getByIds(array $ids = []): array
     {
-        $users = $this->users->select('*')->where('id IN (?)', $ids);
-        $users_array = [];
+        if (empty($ids)) {
+            return [];
+        }
 
-        foreach ($users as $user) {
-            $users_array[] = $this->toUser($user);
+        $missing = [];
+        foreach ($ids as $id) {
+            $intId = (int) $id;
+            if (!array_key_exists($intId, self::$cache)) {
+                $missing[$intId] = $intId;
+            }
+        }
+
+        if (!empty($missing)) {
+            $users = $this->users->select('*')->where('id IN (?)', array_values($missing));
+            foreach ($users as $user) {
+                $entity = $this->toUser($user);
+                self::$cache[$entity->getId()] = $entity;
+                unset($missing[$entity->getId()]);
+            }
+            foreach ($missing as $notFoundId) {
+                self::$cache[$notFoundId] = null;
+            }
+        }
+
+        $users_array = [];
+        foreach ($ids as $id) {
+            $entity = self::$cache[(int) $id] ?? null;
+            if ($entity !== null) {
+                $users_array[] = $entity;
+            }
         }
 
         return $users_array;

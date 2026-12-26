@@ -72,11 +72,11 @@ class Comments
 
     public function getCommentsCountByTarget(Postable $target): int
     {
-        return sizeof($this->comments->where([
+        return (int) $this->comments->where([
             "model"   => get_class($target),
             "target"  => $target->getId(),
             "deleted" => false,
-        ]));
+        ])->count("*");
     }
 
     public function find(string $query, array $params = [], array $order = ['type' => 'id', 'invert' => false]): Util\EntityStream

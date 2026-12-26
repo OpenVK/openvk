@@ -18,6 +18,7 @@ class Albums
 
     /* aggressive sql caching */
     private static $cache = [];
+    private static array $avatarAlbumCache = [];
 
     public function __construct()
     {
@@ -76,7 +77,10 @@ class Albums
 
     public function getAvatarAlbumById(int $id, int $regTime): Album
     {
-        $data  = $this->getSpecialConditions($id, 16);
+        if (isset(self::$avatarAlbumCache[$id])) {
+            return self::$avatarAlbumCache[$id];
+        }
+
         $album = $this->albums->where([
             "owner" => $id,
             "special_type" => 16,
@@ -89,10 +93,50 @@ class Albums
             $album->setCreated($regTime);
             $album->save();
 
-            return $album;
+            return self::$avatarAlbumCache[$id] = $album;
         }
 
-        return new Album($album);
+        return self::$avatarAlbumCache[$id] = new Album($album);
+    }
+
+    /**
+     * Batch-fetches existing avatar albums (special_type = 16) for the given owner IDs.
+     * Does NOT auto-create missing albums.
+     *
+     * @param int[] $ownerIds
+     * @return array<int, Album> Map of ownerId => Album
+     */
+    public function getAvatarAlbumsByOwnerIds(array $ownerIds): array
+    {
+        if (empty($ownerIds)) {
+            return [];
+        }
+
+        $result = [];
+        $missing = [];
+        foreach ($ownerIds as $oid) {
+            $intId = (int) $oid;
+            if (array_key_exists($intId, self::$avatarAlbumCache)) {
+                $result[$intId] = self::$avatarAlbumCache[$intId];
+            } else {
+                $missing[$intId] = $intId;
+            }
+        }
+
+        if (!empty($missing)) {
+            $rows = $this->albums->where([
+                "owner"        => array_values($missing),
+                "special_type" => 16,
+            ]);
+            foreach ($rows as $row) {
+                $album = new Album($row);
+                $ownerId = (int) $row->owner;
+                self::$avatarAlbumCache[$ownerId] = $album;
+                $result[$ownerId] = $album;
+            }
+        }
+
+        return $result;
     }
 
     public function getUserAvatarAlbum(User $user): Album

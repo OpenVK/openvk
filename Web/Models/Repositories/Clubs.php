@@ -58,11 +58,36 @@ class Clubs
 
     public function getByIds(array $ids = []): array
     {
-        $clubs = $this->clubs->select('*')->where('id IN (?)', $ids);
-        $clubs_array = [];
+        if (empty($ids)) {
+            return [];
+        }
 
-        foreach ($clubs as $club) {
-            $clubs_array[] = $this->toClub($club);
+        $missing = [];
+        foreach ($ids as $id) {
+            $intId = (int) $id;
+            if (!array_key_exists($intId, self::$cache)) {
+                $missing[$intId] = $intId;
+            }
+        }
+
+        if (!empty($missing)) {
+            $clubs = $this->clubs->select('*')->where('id IN (?)', array_values($missing));
+            foreach ($clubs as $club) {
+                $entity = $this->toClub($club);
+                self::$cache[$entity->getId()] = $entity;
+                unset($missing[$entity->getId()]);
+            }
+            foreach ($missing as $notFoundId) {
+                self::$cache[$notFoundId] = null;
+            }
+        }
+
+        $clubs_array = [];
+        foreach ($ids as $id) {
+            $entity = self::$cache[(int) $id] ?? null;
+            if ($entity !== null) {
+                $clubs_array[] = $entity;
+            }
         }
 
         return $clubs_array;
