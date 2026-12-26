@@ -33,7 +33,7 @@ final class AboutPresenter extends OpenVKPresenter
         $this->template->stats = (object) Cache::remember(
             "instance_stats",
             60,
-            static fn (): array => (array) (new Users())->getStatistics()
+            static fn(): array => (array) (new Users())->getStatistics()
         );
     }
 

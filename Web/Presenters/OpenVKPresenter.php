@@ -422,7 +422,7 @@ abstract class OpenVKPresenter extends SimplePresenter
                 $this->template->ticketAnsweredCount = (int) Cache::remember(
                     "tickets_answered:{$userId}",
                     60,
-                    static fn (): int => (new Tickets())->getTicketsCountByUserId($userId, 1)
+                    static fn(): int => (new Tickets())->getTicketsCountByUserId($userId, 1)
                 );
                 $canReplyTickets = $this->user->identity->canPerform("write", "openvk\Web\Models\Entities\TicketReply", 0);
                 $canAdminReports = $this->user->identity->canPerform("admin", "openvk\Web\Models\Entities\Report", 0);
@@ -430,7 +430,7 @@ abstract class OpenVKPresenter extends SimplePresenter
                     $this->template->helpdeskTicketNotAnsweredCount = (int) Cache::remember(
                         "tickets_open_count",
                         60,
-                        static fn (): int => (new Tickets())->getTicketCount(0)
+                        static fn(): int => (new Tickets())->getTicketCount(0)
                     );
                 }
 
@@ -438,7 +438,7 @@ abstract class OpenVKPresenter extends SimplePresenter
                     $this->template->reportNotAnsweredCount = (int) Cache::remember(
                         "reports_open_count",
                         60,
-                        static fn (): int => (new Reports())->getReportsCount(0)
+                        static fn(): int => (new Reports())->getReportsCount(0)
                     );
                 }
 
