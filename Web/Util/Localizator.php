@@ -44,6 +44,18 @@ class Localizator
             return $GLOBALS["localizationCache_$hash"];
         }
 
+        $apcuEnabled = function_exists('apcu_enabled') && apcu_enabled();
+        $mtime = filemtime($file);
+        $apcuKey = "ovk_locale_{$hash}_{$mtime}";
+
+        if ($apcuEnabled) {
+            $cached = apcu_fetch($apcuKey, $hit);
+            if ($hit && is_array($cached)) {
+                $GLOBALS["localizationCache_$hash"] = $cached;
+                return $cached;
+            }
+        }
+
         $tmpDir = dirname(__FILE__) . "/../../tmp/locales/";
         if (!file_exists($tmpDir)) {
             mkdir($tmpDir, 0o777, true);
@@ -52,7 +64,11 @@ class Localizator
         $cacheFile = $tmpDir . $hash . '.tmplocale.php';
         if (file_exists($cacheFile)) {
             $array = require $cacheFile;
-            if (filemtime($file) == $array['__originalModifyDate']) {
+            if ($mtime == $array['__originalModifyDate']) {
+                $GLOBALS["localizationCache_$hash"] = $array;
+                if ($apcuEnabled) {
+                    apcu_store($apcuKey, $array, 3600);
+                }
                 return $array;
             } else {
                 $array = []; // run that back
@@ -82,11 +98,14 @@ class Localizator
             $array = array_merge(@self::parse($include), $array);
         }
 
-        $array['__originalModifyDate'] = filemtime($file);
+        $array['__originalModifyDate'] = $mtime;
         $arrayExport = var_export($array, true);
         $tmpContent = '<?php return ' . $arrayExport . '; ?>';
         file_put_contents($cacheFile, $tmpContent);
         $GLOBALS["localizationCache_$hash"] = $array;
+        if ($apcuEnabled) {
+            apcu_store($apcuKey, $array, 3600);
+        }
         return $array;
     }
 
