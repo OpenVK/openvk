@@ -29,7 +29,7 @@
                 {if !(method_exists($sxModel, "getURL") && method_exists($sxModel, "getAvatarUrl"))}
                     {var $sxModel = $dat->getModel(0)}
                 {/if}
-                {if method_exists($sxModel, "getOwner")}
+                {if $sxModel instanceof \openvk\Web\Models\Entities\Comment}
                     {var $sxModel = $sxModel->getOwner()}
                 {/if}
 
