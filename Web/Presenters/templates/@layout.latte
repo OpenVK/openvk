@@ -295,10 +295,10 @@
                                 {*<a n:if="$thisUser->getLeftMenuItemStatus('fave')" href="/fave" class="link my_bookmarks">{_bookmarks_tab}</a>*}
                             {/if}
 
-                            {var $canAccessAdminPanel = $thisUser->getChandlerUser()->can("access")->model("admin")->whichBelongsTo(NULL)}
-                            {var $canAccessHelpdesk   = $thisUser->getChandlerUser()->can("write")->model('openvk\Web\Models\Entities\TicketReply')->whichBelongsTo(0)}
-                            {var $canAccessReports    = $thisUser->getChandlerUser()->can("admin")->model('openvk\Web\Models\Entities\Report')->whichBelongsTo(0)}
-                            {var $canAccessNsp        = $thisUser->getChandlerUser()->can("write")->model('openvk\Web\Models\Entities\Ban')->whichBelongsTo(0)}
+                            {var $canAccessAdminPanel = $thisUser->canPerform("access", "admin", NULL)}
+                            {var $canAccessHelpdesk   = $thisUser->canPerform("write", 'openvk\Web\Models\Entities\TicketReply', 0)}
+                            {var $canAccessReports    = $thisUser->canPerform("admin", 'openvk\Web\Models\Entities\Report', 0)}
+                            {var $canAccessNsp        = $thisUser->canPerform("write", 'openvk\Web\Models\Entities\Ban', 0)}
 
                             {var $menuLinksAvaiable   = sizeof(\OPENVK_ROOT_CONF['openvk']['preferences']['menu']['links']) > 0 && $thisUser->getLeftMenuItemStatus('links')}
                             <div n:if="$canAccessAdminPanel || $canAccessHelpdesk || $canAccessReports || $canAccessNsp || $menuLinksAvaiable" class="menu_divider"></div>

@@ -100,9 +100,9 @@
             </a>
         </div>
         <div n:ifset="$thisUser" id="profile_links">
-            {var $canAdmin = $thisUser->getChandlerUser()->can("access")->model("admin")->whichBelongsTo(NULL)}
-            {var $canSupport = $thisUser->getChandlerUser()->can('write')->model('openvk\Web\Models\Entities\TicketReply')->whichBelongsTo(0)}
-            {var $canSubstitute = $thisUser->getChandlerUser()->can("substitute")->model('openvk\Web\Models\Entities\User')->whichBelongsTo(0)}
+            {var $canAdmin = $thisUser->canPerform("access", "admin", NULL)}
+            {var $canSupport = $thisUser->canPerform('write', 'openvk\Web\Models\Entities\TicketReply', 0)}
+            {var $canSubstitute = $thisUser->canPerform("substitute", 'openvk\Web\Models\Entities\User', 0)}
             {if $user->getId() == $thisUser->getId()}
                 <div id="profile_link" style="width: 194px;">
                     <a href="/edit" class="link">{_edit_page}</a>
