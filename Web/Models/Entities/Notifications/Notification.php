@@ -187,10 +187,7 @@ class Notification
                 break;
             case 1:
                 $info["type"]     = "copy_post";
-                $info["parent"]   = $this->getModel(0)->toNotifApiStruct(
-                    $this->getModel(0)->getOwner(false)->getRealId(),
-                    $this->getModel(0)->getVirtualId()
-                );
+                $info["parent"]   = $this->getModel(0)->toNotifApiStruct();
                 $info["feedback"] = $this->buildCopyFeedback();
                 break;
             case 2:

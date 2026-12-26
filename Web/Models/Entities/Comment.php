@@ -181,7 +181,7 @@ class Comment extends Post
         return false;
     }
 
-    public function toNotifApiStruct(?int $copy_owner_id = null, ?int $copy_post_id = null)
+    public function toNotifApiStruct()
     {
         return $this->buildNotifApiStruct(false);
     }

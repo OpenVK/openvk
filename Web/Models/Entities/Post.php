@@ -365,7 +365,7 @@ class Post extends Postable
         return "/wall" . $this->getPrettyId();
     }
 
-    public function toNotifApiStruct(?int $copy_owner_id = null, ?int $copy_post_id = null)
+    public function toNotifApiStruct()
     {
         $res = (object) [];
 
@@ -376,8 +376,8 @@ class Post extends Postable
         $res->text    = $this->getText(false);
         $res->attachments = [];
 
-        $res->copy_owner_id = $copy_owner_id;
-        $res->copy_post_id  = $copy_post_id;
+        $res->copy_owner_id = null; # todo
+        $res->copy_post_id  = null; # todo
 
         return $res;
     }
