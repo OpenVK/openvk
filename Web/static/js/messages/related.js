@@ -1,5 +1,18 @@
+const messageLimitsFallback = {
+    getMaxMessageLength: () => 4096,
+    isMessageTooLong: (text) => Array.from(String(text ?? '')).length > 4096,
+};
+const messageLimitsPromise = import(
+    new URL("./limits.js", document.currentScript ? document.currentScript.src : document.baseURI).href
+).catch((e) => {
+    console.error("Failed to load message limits:", e);
+    return messageLimitsFallback;
+});
+
 async function showUserDialog(event, userId) {
     event.preventDefault();
+
+    const { getMaxMessageLength } = await messageLimitsPromise;
 
     const conv = await window.im_variants.getCurrentUser().conversations._findConvFromApi(userId);
 
@@ -20,7 +33,7 @@ async function showUserDialog(event, userId) {
 
                     <div id="write" class="has_emoji_picker model_content_textarea">
                         <div class="textareas">
-                            <textarea min-height: 190px; id="_text" class="udlg-textarea expanded-textarea small-textarea" placeholder="${tr('enter_message')}"></textarea>
+                            <textarea min-height: 190px; id="_text" class="udlg-textarea expanded-textarea small-textarea" placeholder="${tr('enter_message')}" maxlength="${getMaxMessageLength()}"></textarea>
                             <button type="button" class="emoji_picker_entrypoint" data-stickers="0" aria-label="${tr('smiles')}"></button>
                         </div>
 
@@ -88,6 +101,12 @@ async function showUserDialog(event, userId) {
             toggleUnclickability(btn, false);
             return;
         };
+        const { isMessageTooLong } = await messageLimitsPromise;
+        if (isMessageTooLong(rawText)) {
+            fastError(tr("message_is_too_long"));
+            toggleUnclickability(btn, false);
+            return;
+        }
 
         try {
             await window.OVKAPI.call('messages.send', {

@@ -1,3 +1,5 @@
+//import { getMaxMessageLength, getMaxMessageTotalLength, countMessageChars, truncateMessageChars, splitMessageText, isMessageTooLong } from './limits.js';
+const { getMaxMessageLength, getMaxMessageTotalLength, countMessageChars, truncateMessageChars, splitMessageText, isMessageTooLong } = await es6import_Im(import.meta.url, './limits.js');
 //import { ChatGeneralForm } from './components/messages.js';
 const { ChatGeneralForm } = await es6import_Im(import.meta.url, './components/messages.js');
 //import { FastChatsBar, FastChatsWindow } from './components/extra.js';
@@ -2647,7 +2649,8 @@ export class FastChats {
     onTextChange(peerId, text) {
         const chat = this.openedChats.find(c => c.peerId === peerId);
         if (chat) {
-            chat.text = text;
+            const maxLength = getMaxMessageTotalLength();
+            chat.text = countMessageChars(text) > maxLength ? truncateMessageChars(text, maxLength) : text;
         }
     }
 
@@ -2658,42 +2661,55 @@ export class FastChats {
         if (!cleanText) return;
 
         const text = chat.text.trim();
+        if (isMessageTooLong(text, getMaxMessageTotalLength())) {
+            fastError(tr("message_is_too_long"));
+            return;
+        }
+
+        const chunks = splitMessageText(text, getMaxMessageLength());
+        if (chunks.length === 0) return;
         chat.text = "";
-        const randomId = Date.now();
-
-        const tempMsg = {
-            id: `temp_${randomId}`,
-            random_id: randomId,
-            from_id: this.currentUserId,
-            peer_id: peerId,
-            text: text,
-            date: Math.floor(Date.now() / 1000),
-            out: 1,
-            author_name: tr('you'),
-            author_photo: this.currentUserAvatar
-        };
-        chat.messages.push(tempMsg);
         this.render();
-        this.scrollToBottom(peerId);
 
-        try {
-            const sendRes = await window.OVKAPI.call('messages.send', {
+        for (let i = 0; i < chunks.length; i++) {
+            const chunk = chunks[i];
+            const randomId = Date.now() + i;
+
+            const tempMsg = {
+                id: `temp_${randomId}`,
+                random_id: randomId,
+                from_id: this.currentUserId,
                 peer_id: peerId,
-                message: text,
-                random_id: randomId
-            });
+                text: chunk,
+                date: Math.floor(Date.now() / 1000),
+                out: 1,
+                author_name: tr('you'),
+                author_photo: this.currentUserAvatar
+            };
+            chat.messages.push(tempMsg);
+            this.render();
+            this.scrollToBottom(peerId);
 
-            const realId = Number((sendRes && sendRes.response) || sendRes || randomId);
-            tempMsg.id = realId;
-        } catch (e) {
-            console.error("FastChats | sendMessage error:", e);
-            const errCode = Number(e?.error_code || e?.error?.error_code || 0);
-            if ([18, 900, 901, 902, 915, 916, 917].includes(errCode)) {
-                chat.canWrite = false;
-                chat.cantWriteReason = errCode;
-                chat.cantWriteText = this.getCantWriteText(chat);
-                chat.messages = chat.messages.filter(m => m.id !== tempMsg.id);
-                this.render();
+            try {
+                const sendRes = await window.OVKAPI.call('messages.send', {
+                    peer_id: peerId,
+                    message: chunk,
+                    random_id: randomId
+                });
+
+                const realId = Number((sendRes && sendRes.response) || sendRes || randomId);
+                tempMsg.id = realId;
+            } catch (e) {
+                console.error("FastChats | sendMessage error:", e);
+                const errCode = Number(e?.error_code || e?.error?.error_code || 0);
+                if ([18, 900, 901, 902, 915, 916, 917].includes(errCode)) {
+                    chat.canWrite = false;
+                    chat.cantWriteReason = errCode;
+                    chat.cantWriteText = this.getCantWriteText(chat);
+                    chat.messages = chat.messages.filter(m => m.id !== tempMsg.id);
+                    this.render();
+                    break;
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 import { html, render } from './render.js';
 import { ChatGeneralForm } from './messages.js';
 import { imLog } from '../logger.js';
+import { getMaxMessageLength, getMaxMessageTotalLength } from '../limits.js';
 
 export function getAppLocale() {
     if (window.openvk && window.openvk.locale) {
@@ -588,6 +589,10 @@ export const MentionAutocomplete = ({ items, selectedIndex, onSelect }) => {
 
 export const InputArea = ({ editMsg, replyTo, onRemoveReply, onSend, onKeyPress, currentDraft, onInput, togglePeerInfo, clickOnReply, convo, forwarded_msg, onRemoveForward, mentionActive, mentionMatches, mentionSelectedIndex, onApplyMention }) => {
     const is_editing = editMsg != null;
+    const maxMessageInputLength = Math.max(
+        0,
+        Number(is_editing ? getMaxMessageLength() : getMaxMessageTotalLength()) || 0
+    );
     const current_user = window.im.state.getOperator();
     const corresponder = window.im.state.getCurrentConvo();
     const isForwarded = forwarded_msg && forwarded_msg.length && forwarded_msg.length > 0;
@@ -653,13 +658,14 @@ export const InputArea = ({ editMsg, replyTo, onRemoveReply, onSend, onKeyPress,
                                     contenteditable="true"
                                     role="textbox"
                                     aria-multiline="true"
+                                    maxlength=${maxMessageInputLength}
                                     data-placeholder=${tr('enter_message')}
                                     onInput=${onInput}
                                     onKeyDown=${onKeyPress}
                                     ref=${(el) => {
                     if (!el) return;
                     if (!el._contentEditable && window.ContentEditable) {
-                        new window.ContentEditable(el, { submitOnEnter: true, placeholder: tr('enter_message') });
+                        new window.ContentEditable(el, { submitOnEnter: true, placeholder: tr('enter_message'), maxLength: maxMessageInputLength });
                         if (currentDraft) {
                             el.setText(currentDraft);
                         }
@@ -677,6 +683,7 @@ export const InputArea = ({ editMsg, replyTo, onRemoveReply, onSend, onKeyPress,
                                     class="small-textarea"
                                     placeholder=${tr('enter_message')}
                                     value=${currentDraft}
+                                    maxlength=${maxMessageInputLength}
                                     onInput=${onInput}
                                     onKeyDown=${onKeyPress}
                                 ></textarea>

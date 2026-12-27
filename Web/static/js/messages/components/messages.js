@@ -2,6 +2,8 @@ import { MessageChunk, Chunks, DayChunk } from "./partition.js";
 import { getAppLocale, getTimeFormatOptions, formatTime, formatDate } from "./common.js";
 import { imLog } from "../logger.js";
 
+import { isMessageTooLong } from "../limits.js";
+
 export class Draft {
     constructor() {
         this.text = null;
@@ -901,6 +903,10 @@ export class ChatGeneralForm {
         }
 
         const trimmedText = cleanText ? rawText.replace(/^[\s\u200b\ufeff\u00a0\u200c\u200d]+|[\s\u200b\ufeff\u00a0\u200c\u200d]+$/g, '') : '';
+        if (isMessageTooLong(trimmedText)) {
+            fastError(tr("message_is_too_long"));
+            return false;
+        }
         if (msg && typeof msg.setText === 'function') {
             msg.setText(trimmedText);
         }
@@ -993,7 +999,7 @@ export class ChatGeneralForm {
 
         if (msg.is_deleted == true) {
             imLog.info('IM | Maybe message send interrupted, so does not sending. ', this.id, msg);
-            return;
+            return false;
         }
 
         try {
@@ -1034,6 +1040,7 @@ export class ChatGeneralForm {
             if (window.im?.conversations) {
                 window.im.conversations.update();
             }
+            return true;
         } catch (e) {
             let d = String(e?.message || e?.error_msg || e);
             if (d.startsWith("Error: Broker failure")) {
@@ -1080,6 +1087,7 @@ export class ChatGeneralForm {
             if (window.im?.conversations) {
                 window.im.conversations.update();
             }
+            return false;
         }
     }
 
@@ -2378,6 +2386,12 @@ export class ChatMessage {
         this.data.error_text = null;
         window.im.messenger.update();
 
+        if (typeof this.data.resend_params?.message === 'string' && isMessageTooLong(this.data.resend_params.message)) {
+            this.data.error_text = tr("message_is_too_long");
+            window.im.messenger.update();
+            return;
+        }
+
         try {
             const resp = await window.OVKAPI.call('messages.send', this.data.resend_params);
             this.data.id = resp;
@@ -2419,9 +2433,13 @@ export class ChatMessage {
         const hasAttachments = attachments && attachments.length > 0;
 
         if (!cleanText && !hasAttachments) {
-            return;
+            return false;
         }
         const textToSend = cleanText ? rawText : '';
+        if (isMessageTooLong(textToSend)) {
+            fastError(tr("message_is_too_long"));
+            return false;
+        }
 
         let resp = null;
         try {

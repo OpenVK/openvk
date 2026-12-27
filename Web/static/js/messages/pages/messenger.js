@@ -1,3 +1,5 @@
+//import { getMaxMessageLength, getMaxMessageTotalLength, isMessageTooLong, splitMessageText, trimMessageText } from "../limits.js";
+const { getMaxMessageLength, getMaxMessageTotalLength, isMessageTooLong, splitMessageText, trimMessageText } = await es6import_Im(import.meta.url, "../limits.js");
 //import { ChatMessage, ChatGeneralForm, Draft } from '../components/messages.js';
 const { ChatMessage, ChatGeneralForm, Draft } = await es6import_Im(import.meta.url, "../components/messages.js");
 //import { Conversation } from './conversations.js';
@@ -14,8 +16,6 @@ const { imLog } = await es6import_Im(import.meta.url, "../logger.js");
 
 export class Messenger {
     static MAX_SELECTED_MESSAGES = 100;
-    static MESSAGE_CHUNK_LENGTH = 1000;
-    static MESSAGE_SEND_INTERVAL = 1000;
 
     constructor(im = null) {
         this.im = im;
@@ -480,6 +480,7 @@ export class Messenger {
         const view = this.getWindow();
         let text = view ? (view.getCurrentText() || '') : '';
         const reply_to = this.replyTo;
+        const forwarded_msg = this.forwarded_msg;
         let reply_param = null;
         let attachments_list = null;
         const corresponder = window.im?.state?.getCurrentConvo();
@@ -493,13 +494,18 @@ export class Messenger {
         if (!cleanText) {
             text = '';
         } else {
-            text = text.replace(/^[\s\u200b\ufeff\u00a0\u200c\u200d]+|[\s\u200b\ufeff\u00a0\u200c\u200d]+$/g, '');
+            text = trimMessageText(text);
         }
-        if (!text && !attachments_list && !reply_param && (!this.forwarded_msg || this.forwarded_msg.length === 0)) {
+        if (!text && !attachments_list && !reply_param && (!forwarded_msg || forwarded_msg.length === 0)) {
+            return;
+        }
+        if (isMessageTooLong(text, getMaxMessageTotalLength())) {
+            fastError(tr("message_is_too_long"));
             return;
         }
 
-        if (text.length <= Messenger.MESSAGE_CHUNK_LENGTH + 20) {
+        const chunks = splitMessageText(text, getMaxMessageLength());
+        if (chunks.length <= 1) {
             const msg = new ChatMessage({
                 'from_id': window.im.state.getOperator().id,
                 'peer_id': corresponder.id,
@@ -510,31 +516,35 @@ export class Messenger {
             msg._guessSender();
             msg.setText(text);
             return await corresponder.peer.sendMessage(msg, reply_param, attachments_list, null, () => {
-                view._scrollToEnd();
-            }, this.forwarded_msg);
-        }
-
-        // ── Split long message into chunks ──
-        const chunks = [];
-        for (let i = 0; i < text.length; i += Messenger.MESSAGE_CHUNK_LENGTH) {
-            chunks.push(text.slice(i, i + Messenger.MESSAGE_CHUNK_LENGTH));
+                view?._scrollToEnd?.();
+            }, forwarded_msg);
         }
 
         const total = chunks.length;
+        const operator = window.im.state.getOperator();
         for (let i = 0; i < total; i++) {
             const isLast = i === total - 1;
             const msg = new ChatMessage({
-                'from_id': window.im.state.getOperator(),
+                'from_id': operator.id,
                 'peer_id': corresponder.id,
                 'date': Math.round((new Date()).getTime() / 1000),
+                'is_sending': true,
             });
             if (isLast && attachments_list) msg.has_not_loaded_attachments = true;
             msg._guessSender();
             msg.setText(chunks[i]);
 
-            corresponder.peer.sendMessage(msg, isLast ? reply_param : null, isLast ? attachments_list : null, isLast ? null : Messenger.MESSAGE_SEND_INTERVAL, () => {
-                view._scrollToEnd();
-            });
+            const sent = await corresponder.peer.sendMessage(
+                msg,
+                isLast ? reply_param : null,
+                isLast ? attachments_list : null,
+                null,
+                () => {
+                    view?._scrollToEnd?.();
+                },
+                isLast ? forwarded_msg : null
+            );
+            if (sent === false) break;
         }
     }
 
@@ -898,18 +908,23 @@ export class Messenger {
         const cleanText = rawText.replace(/[\s\u200b\ufeff\u00a0]/g, '');
 
         if (!cleanText && _tmp_atts.length === 0 && !this.isForwarded() && this.replyTo == null) return false;
-        if (rawText.length > 55000) {
-            fastError("> 55000")
-            return;
-        }
 
         if (this.editMsg != null) {
             if (!cleanText && _tmp_atts.length === 0) return false;
-            const trimmedEdit = cleanText ? rawText.replace(/^[\s\u200b\ufeff\u00a0\u200c\u200d]+|[\s\u200b\ufeff\u00a0\u200c\u200d]+$/g, '') : '';
+            if (isMessageTooLong(rawText)) {
+                fastError(tr("message_is_too_long"));
+                return false;
+            }
+            const trimmedEdit = cleanText ? trimMessageText(rawText) : '';
             this.editMsg.edit(trimmedEdit, _tmp_atts);
 
             this.cancelEdit();
             return;
+        }
+
+        if (isMessageTooLong(rawText, getMaxMessageTotalLength())) {
+            fastError(tr("message_is_too_long"));
+            return false;
         }
 
         await this._ensureAtEndBeforeSend(window.im?.state?.getCurrentConvo());
