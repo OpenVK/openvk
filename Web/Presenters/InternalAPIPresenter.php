@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace openvk\Web\Presenters;
 
+use openvk\ServiceAPI\Handler;
 use openvk\Web\Models\Repositories\{Posts, Comments};
 use MessagePack\MessagePack;
 use Chandler\Session\Session;
@@ -17,7 +18,7 @@ use Chandler\Session\Session;
  */
 final class InternalAPIPresenter extends OpenVKPresenter
 {
-    private function fail(int $code, string $message): void
+    private function fail(int $code, string $message): never
     {
         header("HTTP/1.1 400 Bad Request");
         header("Content-Type: application/x-msgpack");
@@ -32,7 +33,7 @@ final class InternalAPIPresenter extends OpenVKPresenter
         ]));
     }
 
-    private function succ($payload): void
+    private function succ($payload): never
     {
         header("Content-Type: application/x-msgpack");
         exit(MessagePack::pack([
@@ -60,6 +61,10 @@ final class InternalAPIPresenter extends OpenVKPresenter
             $this->fail(-32610, "Invalid version");
         }
 
+        if (!is_string($input->method)) {
+            $this->fail(-32601, "Procedure not found");
+        }
+
         $method = explode(".", $input->method);
         if (sizeof($method) !== 2) {
             $this->fail(-32601, "Procedure not found");
@@ -67,22 +72,84 @@ final class InternalAPIPresenter extends OpenVKPresenter
 
         [$class, $method] = $method;
         $class = '\openvk\ServiceAPI\\' . $class;
-        if (!class_exists($class)) {
-            $this->fail(-32601, "Procedure not found");
-        }
-
-        $handler = new $class(is_null($this->user->identity) ? null : $this->user->identity);
-        if (!is_callable([$handler, $method])) {
+        if (!class_exists($class) || !is_subclass_of($class, Handler::class)) {
             $this->fail(-32601, "Procedure not found");
         }
 
         try {
-            $params = array_merge($input->params ?? [], [function ($data) {
-                $this->succ($data);
-            }, function (int $errno, string $errstr) {
-                $this->fail($errno, $errstr);
-            }]);
-            $handler->{$method}(...$params);
+            $route = new \ReflectionMethod($class, $method);
+        } catch (\ReflectionException) {
+            $this->fail(-32601, "Procedure not found");
+        }
+
+        if (
+            !$route->isPublic() ||
+            $route->isStatic() ||
+            $route->isConstructor() ||
+            $route->isDestructor() ||
+            str_starts_with($route->getName(), "__")
+        ) {
+            $this->fail(-32601, "Procedure not found");
+        }
+
+        $rawParams = $input->params ?? [];
+        if (!is_array($rawParams)) {
+            $this->fail(-32602, "Invalid params");
+        }
+        $rawParams = array_values($rawParams);
+
+        $handler = new $class(is_null($this->user->identity) ? null : $this->user->identity);
+
+        try {
+            $paramIndex = 0;
+            $params     = [];
+
+            foreach ($route->getParameters() as $parameter) {
+                $type       = $parameter->getType();
+                $isCallable = false;
+                if ($type instanceof \ReflectionNamedType) {
+                    $isCallable = $type->getName() === "callable";
+                } elseif ($type instanceof \ReflectionUnionType) {
+                    foreach ($type->getTypes() as $unionType) {
+                        if ($unionType instanceof \ReflectionNamedType && $unionType->getName() === "callable") {
+                            $isCallable = true;
+                            break;
+                        }
+                    }
+                }
+
+                if ($isCallable) {
+                    if ($parameter->getName() === "resolve") {
+                        $params[] = function ($data) {
+                            $this->succ($data);
+                        };
+                    } elseif ($parameter->getName() === "reject") {
+                        $params[] = function (int $errno, string $errstr) {
+                            $this->fail($errno, $errstr);
+                        };
+                    } else {
+                        $this->fail(-32601, "Procedure not found");
+                    }
+
+                    continue;
+                }
+
+                if (array_key_exists($paramIndex, $rawParams)) {
+                    $params[] = $rawParams[$paramIndex++];
+                } elseif ($parameter->isDefaultValueAvailable()) {
+                    $params[] = $parameter->getDefaultValue();
+                } elseif ($parameter->allowsNull()) {
+                    $params[] = null;
+                } else {
+                    $this->fail(-32602, "Invalid params");
+                }
+            }
+
+            if ($paramIndex < sizeof($rawParams)) {
+                $this->fail(-32602, "Invalid params");
+            }
+
+            $handler->{$route->getName()}(...$params);
         } catch (\TypeError $te) {
             $this->fail(-32602, "Invalid params");
         } catch (\Throwable $ex) {
