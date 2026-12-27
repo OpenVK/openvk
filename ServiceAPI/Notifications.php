@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace openvk\ServiceAPI;
 
 use Latte\Engine as TemplatingEngine;
+use openvk\Web\Models\Entities\Comment;
 use openvk\Web\Models\Entities\User;
 use openvk\Web\Models\Repositories\{Notifications as N};
 use openvk\Web\Util\NotificationBroker;
@@ -75,17 +76,25 @@ class Notifications implements Handler
             $latte->setTempDirectory(CHANDLER_ROOT . "/tmp/cache/templates");
             $latte->addExtension(new \Latte\Essential\TranslatorExtension(tr(...)));
 
-            $session->set("notifs_cursor", $newCursor);
-
             $userModel = $notification->getModel(1);
-            $avatarUrl = ($userModel && is_callable([$userModel, 'getAvatarUrl']))
+            if (!$userModel || !is_callable([$userModel, "getAvatarUrl"])) {
+                $userModel = $notification->getModel(0);
+            }
+
+            if ($userModel instanceof Comment) {
+                $userModel = $userModel->getOwner();
+            }
+
+            $avatarUrl = ($userModel && is_callable([$userModel, "getAvatarUrl"]))
                 ? $userModel->getAvatarUrl()
-                : '/assets/packages/static/openvk/img/camera_50.png';
+                : "/assets/packages/static/openvk/img/camera_50.png";
 
             $body = '';
             if (file_exists($tplId)) {
                 $body = trim(preg_replace('%(\s){2,}%', "$1", $latte->renderToString($tplId, ["notification" => $notification])));
             }
+
+            $session->set("notifs_cursor", $newCursor);
 
             $resolve([
                 "id"       => $event['id'] ?? (string) ($payload->id ?? hrtime(true)),

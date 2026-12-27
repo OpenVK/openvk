@@ -108,9 +108,11 @@ class Notification
         if ($this->threshold !== -1) {
             # Event is thersholded, check if there is similar event
             $query = <<<'QUERY'
-                                SELECT * FROM `notifications` WHERE `recipientType`=0 AND `recipientId`=? AND `originModelType`=? AND `originModelId`=? AND `targetModelType`=? AND `targetModelId`=? AND `modelAction`=? AND `additionalData`=? AND `timestamp` > (? - ?)
+                                SELECT * FROM `notifications` WHERE `recipientType`=0 AND `recipientId`=? AND `originModelType`=? AND `originModelId`=? AND `targetModelType`=? AND `targetModelId`=? AND `modelAction`=? AND `timestamp` > (? - ?)
                 QUERY;
-            $result = $edb->query($query, ...array_merge(array_values($data), [ $this->threshold ]));
+            $thresholdData = $data;
+            unset($thresholdData["additionalPayload"]);
+            $result = $edb->query($query, ...array_merge(array_values($thresholdData), [ $this->threshold ]));
             if ($result->getRowCount() > 0) {
                 return false;
             }
@@ -132,6 +134,42 @@ class Notification
         return true;
     }
 
+    private function buildCommentFeedback(): object
+    {
+        if ($this->getModel(0) instanceof \openvk\Web\Models\Entities\Comment) {
+            return $this->getModel(0)->toNotifApiStructWithoutParent();
+        }
+
+        $from = $this->getActionCode() === 4 ? $this->getModel(0) : $this->getModel(1);
+        $res  = (object) [
+            "id"       => 0,
+            "from_id"  => $from ? $from->getId() : 0,
+            "date"     => $this->getDateTime()->timestamp(),
+            "text"     => $this->getData(),
+        ];
+
+        if ($this->getModel(0) && method_exists($this->getModel(0), "getOwner")) {
+            $res->owner_id = $this->getModel(0)->getOwner()->getId();
+        }
+
+        return $res;
+    }
+
+    private function buildCopyFeedback(): object
+    {
+        $from = $this->getModel(1);
+        $payload = json_decode($this->getData(), true);
+        $payload = is_array($payload) ? $payload : [];
+
+        return (object) [
+            "id"       => $payload["id"] ?? 0,
+            "to_id"    => $payload["owner_id"] ?? 0,
+            "from_id"  => $from ? $from->getId() : 0,
+            "date"     => $this->getDateTime()->timestamp(),
+            "text"     => $payload["text"] ?? ($this->getData() ?: $this->getModel(0)?->getText(false) ?: ""),
+        ];
+    }
+
     public function getVkApiInfo()
     {
         $origin_m = $this->encodeType($this->originModel);
@@ -145,41 +183,53 @@ class Notification
 
         switch ($this->getActionCode()) {
             case 0:
-                $info["type"]     = "like_post";
+                $info["type"]     = $origin_m === 6 ? "like_comment" : "like_post";
                 $info["parent"]   = $this->getModel(0)->toNotifApiStruct();
                 $info["feedback"] = $this->toFeedbackStruct();
                 break;
             case 1:
                 $info["type"]     = "copy_post";
                 $info["parent"]   = $this->getModel(0)->toNotifApiStruct();
-                $info["feedback"] = null;
+                $info["feedback"] = $this->buildCopyFeedback();
                 break;
             case 2:
-                switch ($origin_m) {
+                $commentTarget = $origin_m === 6 ? $target_m : $origin_m;
+                switch ($commentTarget) {
                     case 19:
                         $info["type"] = "comment_video";
-                        $info["parent"] = $this->getModel(0)->toNotifApiStruct();
-                        $info["feedback"] = null; # comment id is not saving at db
+                        $info["parent"] = $origin_m === 6
+                            ? $this->getModel(1)->toNotifApiStruct()
+                            : $this->getModel(0)->toNotifApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     case 13:
                         $info["type"] = "comment_photo";
-                        $info["parent"] = $this->getModel(0)->toNotifApiStruct();
-                        $info["feedback"] = null;
+                        $info["parent"] = $origin_m === 6
+                            ? $this->getModel(1)->toNotifApiStruct()
+                            : $this->getModel(0)->toNotifApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     case 10:
                         $info["type"] = "comment_note";
-                        $info["parent"] = $this->getModel(0)->toVkApiStruct();
-                        $info["feedback"] = null;
+                        $info["parent"] = $origin_m === 6
+                            ? $this->getModel(1)->toVkApiStruct()
+                            : $this->getModel(0)->toVkApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     case 14:
                         $info["type"] = "comment_post";
-                        $info["parent"] = $this->getModel(0)->toNotifApiStruct();
-                        $info["feedback"] = $this->getModel(1)->toVkApiStruct();
+                        $info["parent"] = $origin_m === 6
+                            ? $this->getModel(1)->toNotifApiStruct()
+                            : $this->getModel(0)->toNotifApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                         # unused (users don't have topics bruh)
                     case 21:
                         $info["type"] = "comment_topic";
-                        $info["parent"] = $this->getModel(0)->toVkApiStruct(0, 90);
+                        $info["parent"] = $origin_m === 6
+                            ? $this->getModel(1)->toVkApiStruct(0, 90)
+                            : $this->getModel(0)->toVkApiStruct(0, 90);
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     default:
                         $info["type"] = "comment_unknown";
@@ -192,6 +242,36 @@ class Notification
                 $info["feedback"] = $this->getModel(0)->toNotifApiStruct();
                 break;
             case 4:
+                if ($origin_m === 6) {
+                    switch ($target_m) {
+                        case 14:
+                            $info["type"] = "mention_comments";
+                            $info["parent"] = $this->getModel(1)->toNotifApiStruct();
+                            $info["feedback"] = $this->buildCommentFeedback();
+                            break 2;
+                        case 19:
+                            $info["type"] = "mention_comment_video";
+                            $info["parent"] = $this->getModel(1)->toNotifApiStruct();
+                            $info["feedback"] = $this->buildCommentFeedback();
+                            break 2;
+                        case 13:
+                            $info["type"] = "mention_comment_photo";
+                            $info["parent"] = $this->getModel(1)->toNotifApiStruct();
+                            $info["feedback"] = $this->buildCommentFeedback();
+                            break 2;
+                        case 10:
+                            $info["type"] = "mention_comment_note";
+                            $info["parent"] = $this->getModel(1)->toVkApiStruct();
+                            $info["feedback"] = $this->buildCommentFeedback();
+                            break 2;
+                        case 21:
+                            $info["type"] = "mention_comments";
+                            $info["parent"] = $this->getModel(1)->toVkApiStruct(0, 90);
+                            $info["feedback"] = $this->buildCommentFeedback();
+                            break 2;
+                    }
+                }
+
                 switch ($target_m) {
                     case 14:
                         $info["type"] = "mention";
@@ -200,18 +280,22 @@ class Notification
                     case 19:
                         $info["type"]   = "mention_comment_video";
                         $info["parent"] = $this->getModel(1)->toNotifApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     case 13:
                         $info["type"] = "mention_comment_photo";
                         $info["parent"] = $this->getModel(1)->toNotifApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                         # unstandart
                     case 10:
                         $info["type"] = "mention_comment_note";
                         $info["parent"] = $this->getModel(1)->toVkApiStruct();
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     case 21:
                         $info["type"] = "mention_comments";
+                        $info["feedback"] = $this->buildCommentFeedback();
                         break;
                     default:
                         $info["type"] = "mention_comment_unknown";
@@ -221,16 +305,17 @@ class Notification
             case 5:
                 $info["type"]   = "make_you_admin";
                 $info["parent"] = $this->getModel(0)->toVkApiStruct($this->getModel(1));
+                $info["feedback"] = $this->getModel(1)->toVkApiStruct();
                 break;
-                # Нужно доделать после мержа #935 (не доделал кстати!)
             case 6:
                 $info["type"] = "wall_publish";
+                $info["feedback"] = $this->getModel(0)->toNotifApiStruct();
                 break;
                 # В вк не было такого уведомления, так что unstandart
             case 7:
                 $info["type"] = "new_posts_in_club";
+                $info["feedback"] = $this->getModel(1)->toVkApiStruct($this->getModel(0));
                 break;
-                # В вк при передаче подарков приходит сообщение, а не уведомление, так что unstandart
             case 8:
                 switch ($this->encodeType($this->getModel(0)->getTarget())) {
                     case 14:
@@ -247,8 +332,9 @@ class Notification
                         break;
                 }
                 $info["parent"] = $this->getModel(0)->getReplyToComment()->toNotifApiStruct();
-                $info["feedback"] = $this->getModel(0)->toNotifApiStruct(true);
+                $info["feedback"] = $this->getModel(0)->toNotifApiStructWithoutParent();
                 break;
+            # В вк при передаче подарков приходит сообщение, а не уведомление, так что unstandart
             case 9601:
                 $info["type"]   = "sent_gift";
                 $info["parent"] = $this->getModel(1)->toVkApiStruct($this->getModel(1));
@@ -256,11 +342,20 @@ class Notification
             case 9602:
                 $info["type"] = "voices_transfer";
                 $info["parent"] = $this->getModel(1)->toVkApiStruct($this->getModel(1));
+                $info["parent"]->count = (int) preg_replace('/\s.*$/', '', (string) $this->getData());
+                $info["feedback"] = (object) [
+                    "text" => preg_replace('/^\d+\s+/', '', (string) $this->getData()),
+                    "from_id" => $this->getModel(1)?->getId() ?? 0,
+                ];
                 break;
             case 9603:
                 $info["type"] = "up_rating";
                 $info["parent"] = $this->getModel(1)->toVkApiStruct($this->getModel(1));
-                $info["parent"]->count = $this->getData();
+                $info["parent"]->count = (int) preg_replace('/\s.*$/', '', (string) $this->getData());
+                $info["feedback"] = (object) [
+                    "text" => preg_replace('/^\d+\s+/', '', (string) $this->getData()),
+                    "from_id" => $this->getModel(1)?->getId() ?? 0,
+                ];
                 break;
             default:
                 $info["type"] = null;

@@ -181,7 +181,17 @@ class Comment extends Post
         return false;
     }
 
-    public function toNotifApiStruct(bool $without_parent = false)
+    public function toNotifApiStruct()
+    {
+        return $this->buildNotifApiStruct(false);
+    }
+
+    public function toNotifApiStructWithoutParent(): object
+    {
+        return $this->buildNotifApiStruct(true);
+    }
+
+    private function buildNotifApiStruct(bool $without_parent): object
     {
         $res = (object) [];
 
@@ -199,6 +209,9 @@ class Comment extends Post
                     break;
                 case 'openvk\Web\Models\Entities\Video':
                     $res->video    = $this->getTarget()->toNotifApiStruct();
+                    break;
+                case 'openvk\Web\Models\Entities\Note':
+                    $res->note     = $this->getTarget()->toVkApiStruct();
                     break;
             }
         }

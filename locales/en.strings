@@ -1195,6 +1195,19 @@
 "notif_4_18_14" = "A user mentioned you";
 "notif_4_5_14" = "A group mentioned you";
 "notif_2_14_18" = "You have been left a comment";
+"notif_2_6_10" = "You have been left a comment";
+"notif_2_6_13" = "You have been left a comment";
+"notif_2_6_14" = "You have been left a comment";
+"notif_2_6_19" = "You have been left a comment";
+"notif_2_6_21" = "You have been left a comment";
+"notif_2_6_22" = "You have been left a comment";
+"notif_4_6_10" = "You were mentioned";
+"notif_4_6_13" = "You were mentioned";
+"notif_4_6_14" = "You were mentioned";
+"notif_4_6_19" = "You were mentioned";
+"notif_4_6_21" = "You were mentioned";
+"notif_4_6_22" = "You were mentioned";
+"notif_7_18_5" = "New suggested posts";
 
 
 "nt_post_small" = "post";

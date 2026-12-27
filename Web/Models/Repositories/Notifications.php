@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace openvk\Web\Models\Repositories;
 
 use openvk\Web\Models\Entities\User;
-use openvk\Web\Models\Entities\Notifications\Notification;
+use openvk\Web\Models\Entities\Notifications\{LikeNotification, Notification};
 use openvk\Web\Models\Repositories\Users;
 use openvk\Web\Models\ModelCodes;
 
@@ -111,8 +111,8 @@ class Notifications
 
     public function fromArray(array $payload): Notification
     {
-        $class = isset($payload['class']) ? str_replace(".", "\\", $payload['class']) : null;
         $data = $payload['data'] ?? $payload;
+        $class = (int) $data['actionCode'] === 0 ? LikeNotification::class : null;
 
         return $this->assemble(
             (int) $data['actionCode'],

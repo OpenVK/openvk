@@ -1,0 +1,5 @@
+{var $comment = $notification->getModel(0)}
+{var $user = $comment->getOwner()}
+{var $video = $notification->getModel(1)}
+
+{_nt_you_were_mentioned_u} <a href="{$user->getURL()}"><b>{$user->getCanonicalName()}</b></a> {$notification->getDateTime()} <a href="/video{$video->getPrettyId()}"><b>{_nt_mention_in_video}</b></a>: "{$notification->getData()}"
