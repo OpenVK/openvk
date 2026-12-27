@@ -367,6 +367,116 @@ final class VKAPIPresenter extends OpenVKPresenter
         return $pendingInfo;
     }
 
+    private function normalizeRoamingOrigin(?string $url): ?string
+    {
+        if ($url === null || $url === "") {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        if (!is_array($parts) || empty($parts["scheme"]) || empty($parts["host"])) {
+            return null;
+        }
+
+        if (isset($parts["user"]) || isset($parts["pass"])) {
+            return null;
+        }
+
+        $scheme = strtolower($parts["scheme"]);
+        if ($scheme !== "http" && $scheme !== "https") {
+            return null;
+        }
+
+        $host = strtolower($parts["host"]);
+        $port = $parts["port"] ?? null;
+        if (($scheme === "https" && $port === 443) || ($scheme === "http" && $port === 80)) {
+            $port = null;
+        }
+
+        return $scheme . "://" . $host . ($port !== null ? ":" . $port : "");
+    }
+
+    private function currentRoamingOrigin(): ?string
+    {
+        $host = $_SERVER["HTTP_HOST"] ?? $_SERVER["SERVER_NAME"] ?? null;
+        if (!is_string($host) || $host === "") {
+            return null;
+        }
+
+        return $this->normalizeRoamingOrigin(ovk_scheme(true) . $host);
+    }
+
+    private function isValidRoamingCsrfToken(): bool
+    {
+        $hash = $_SERVER["HTTP_X_CSRF_TOKEN"] ?? $_GET["_csrf"] ?? $_POST["_csrf"] ?? $_GET["hash"] ?? $_POST["hash"] ?? null;
+        if (!is_string($hash) || $hash === "") {
+            return false;
+        }
+
+        $parts = explode("#", $hash);
+        if (sizeof($parts) !== 2 || $parts[0] === "" || $parts[1] === "") {
+            return false;
+        }
+
+        [$mac, $nonceHex] = $parts;
+        if (strlen($nonceHex) % 2 !== 0 || preg_match('/^[0-9a-fA-F]+$/', $nonceHex) !== 1) {
+            return false;
+        }
+
+        $nonce = hex2bin($nonceHex);
+        if ($nonce === false) {
+            return false;
+        }
+
+        $router = \Chandler\MVC\Routing\Router::i();
+        $route  = $router->getCurrentRoute();
+        if (!$route) {
+            return false;
+        }
+
+        return hash_equals($router->makeCSRFToken($route, $nonce), $hash);
+    }
+
+    private function assertRoamingRequestAllowed(string $object, string $method): void
+    {
+        if (!$this->isValidRoamingCsrfToken()) {
+            $this->fail(-1, "User authorization failed: roaming mechanism requires a valid CSRF token.", $object, $method);
+        }
+
+        $expectedOrigin = $this->currentRoamingOrigin();
+        if ($expectedOrigin === null) {
+            $this->fail(-1, "User authorization failed: roaming mechanism is not allowed when redirected from other website.", $object, $method);
+        }
+
+        $secFetchSite = $_SERVER["HTTP_SEC_FETCH_SITE"] ?? null;
+        if (is_string($secFetchSite) && $secFetchSite !== "") {
+            if (!in_array(strtolower($secFetchSite), ["same-origin", "none"], true)) {
+                $this->fail(-1, "User authorization failed: roaming mechanism is not allowed when redirected from other website.", $object, $method);
+            }
+        }
+
+        $origin = $_SERVER["HTTP_ORIGIN"] ?? null;
+        if (is_string($origin) && $origin !== "") {
+            $origin = $this->normalizeRoamingOrigin($origin);
+            if ($origin === null || !hash_equals($expectedOrigin, $origin)) {
+                $this->fail(-1, "User authorization failed: roaming mechanism is not allowed when redirected from other website.", $object, $method);
+            }
+        }
+
+        $referer = $_SERVER["HTTP_REFERER"] ?? null;
+        if (is_string($referer) && $referer !== "") {
+            $refererOrigin = $this->normalizeRoamingOrigin($referer);
+            $refererPath   = parse_url($referer, PHP_URL_PATH);
+            if (
+                $refererOrigin === null ||
+                !hash_equals($expectedOrigin, $refererOrigin) ||
+                (is_string($refererPath) && str_starts_with($refererPath, "/away.php"))
+            ) {
+                $this->fail(-1, "User authorization failed: roaming mechanism is not allowed when redirected from other website.", $object, $method);
+            }
+        }
+    }
+
     /**
      * Resolves the calling identity (and client platform) from the request, exactly as the
      * normal API entrypoint does. On authorization problems it emits an error and exits.
@@ -389,11 +499,7 @@ final class VKAPIPresenter extends OpenVKPresenter
                 $this->fail(5, "User authorization failed: roaming mechanism is selected, but user is not logged in.", $object, $method);
             }
 
-            if (!empty($_SERVER['HTTP_REFERER']) &&
-                    (!str_starts_with($_SERVER['HTTP_REFERER'], ovk_scheme(true) . $_SERVER["HTTP_HOST"] . "/") ||
-                    str_starts_with($_SERVER['HTTP_REFERER'], ovk_scheme(true) . $_SERVER["HTTP_HOST"] . "/away.php"))) {
-                $this->fail(-1, "User authorization failed: roaming mechanism is not allowed when redirected from other website.", $object, $method);
-            }
+            $this->assertRoamingRequestAllowed($object, $method);
 
             $identity = $this->user->identity;
         } else {
@@ -1172,7 +1278,7 @@ final class VKAPIPresenter extends OpenVKPresenter
             $this->fail(100, "Required parameter 'code' missing.", "execute", $procedure ?? "");
         }
 
-        $reserved = ["code", "access_token", "callback", "auth_mechanism", "requestPort", "procedure"];
+        $reserved = ["code", "access_token", "callback", "auth_mechanism", "_csrf", "requestPort", "procedure"];
         $args     = [];
 
         $castArg = function ($val) use (&$castArg) {

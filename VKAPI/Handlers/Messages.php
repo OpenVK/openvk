@@ -3616,7 +3616,14 @@ final class Messages extends VKAPIRequestHandler
         $this->requireUser();
         $this->willExecuteWriteAction();
 
-        $imagePath = (new Uploader())->getImagePath($file, $hash);
+        $imagePath = (new Uploader())->getImagePath($file, $hash, $uploader, $group);
+
+        if ((int) $uploader !== (int) $this->getUser()->getId()) {
+            if (file_exists($imagePath)) {
+                @unlink($imagePath);
+            }
+            $this->fail(15, "Access denied.");
+        }
 
         if ($chat_id > 2000000000) {
             $chat_id = $chat_id - 2000000000;
@@ -3631,6 +3638,9 @@ final class Messages extends VKAPIRequestHandler
         }
 
         if (!$chat->canChangePhoto($this->getUser())) {
+            if (file_exists($imagePath)) {
+                @unlink($imagePath);
+            }
             $this->fail(15, "Access denied.");
         }
 

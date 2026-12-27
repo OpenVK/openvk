@@ -29,7 +29,7 @@ async function onIgnoreSomeoneClick(e, fromFeed = false) {
     const METHOD_NAME = ACT == 'ignore' ? 'addBan' : 'deleteBan'
     const PARAM_NAME = ENTITY_ID < 0 ? 'group_ids' : 'user_ids'
     const ENTITY_NAME = ENTITY_ID < 0 ? 'club' : 'user'
-    const URL = `/method/newsfeed.${METHOD_NAME}?auth_mechanism=roaming&${PARAM_NAME}=${Math.abs(ENTITY_ID)}`
+    const URL = window.OVKAPI.appendRoamingParams(`/method/newsfeed.${METHOD_NAME}?${PARAM_NAME}=${Math.abs(ENTITY_ID)}`)
     
     TARGET.addClass('lagged')
     const REQ = await fetch(URL)
@@ -202,7 +202,7 @@ async function onFeedSettingsClick(e) {
                     <div id='gif_loader'></div>
                 `)
                 if(!window.openvk.ignored_list) {
-                    const IGNORED_RES  = await fetch('/method/newsfeed.getBanned?auth_mechanism=roaming&extended=1&fields=real_id,screen_name,photo_50&merge=1')
+                    const IGNORED_RES  = await fetch(window.OVKAPI.appendRoamingParams('/method/newsfeed.getBanned?extended=1&fields=real_id,screen_name,photo_50&merge=1'))
                     const IGNORED_LIST = await IGNORED_RES.json()
 
                     window.openvk.ignored_list = IGNORED_LIST
@@ -288,7 +288,7 @@ async function onFeedSettingsClick(e) {
                         id > 0 ? user_ids.push(id) : group_ids.push(Math.abs(id))
                     })
 
-                    const res = await fetch(`/method/newsfeed.deleteBan?auth_mechanism=roaming&user_ids=${user_ids.join(',')}&group_ids=${group_ids.join(',')}`)
+                    const res = await fetch(window.OVKAPI.appendRoamingParams(`/method/newsfeed.deleteBan?user_ids=${user_ids.join(',')}&group_ids=${group_ids.join(',')}`))
                     const resp = await res.json()
                     if(resp.error_code) {
                         console.error(resp.error_msg)

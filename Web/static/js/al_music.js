@@ -2022,7 +2022,7 @@ function __showAudioAddDialog(id, current_tab = 'club') {
                 u("#_content").html(`<div class='entity_vertical_list mini'></div>`)
 
                 async function recievePlaylists(s_page) {
-                    res = await fetch(`/method/audio.searchAlbums?auth_mechanism=roaming&query=&limit=10&offset=${s_page * per_page}&from_me=1`)
+                    res = await fetch(window.OVKAPI.appendRoamingParams(`/method/audio.searchAlbums?query=&limit=10&offset=${s_page * per_page}&from_me=1`))
                     res = await res.json()
 
                     return res

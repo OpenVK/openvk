@@ -49,6 +49,7 @@ class Apps implements Handler
 
         if (!$app->setPermission($this->user, $perm, $state == "yes")) {
             $reject("Invalid permission $perm");
+            return;
         }
 
         $resolve(1);

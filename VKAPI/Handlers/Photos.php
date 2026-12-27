@@ -6,14 +6,14 @@ namespace openvk\VKAPI\Handlers;
 
 use Nette\InvalidStateException;
 use Nette\Utils\ImageException;
-use openvk\Web\Models\Entities\{Photo, Album, Comment};
+use openvk\Web\Models\Entities\{Photo, Album, Comment, Club};
 use openvk\Web\Models\Repositories\Albums;
 use openvk\Web\Models\Repositories\Photos as PhotosRepo;
 use openvk\Web\Models\Repositories\Videos as VideosRepo;
 use openvk\Web\Models\Repositories\Clubs;
+use openvk\Web\Models\Repositories\Chats as ChatsRepo;
 use openvk\Web\Models\Repositories\Users as UsersRepo;
 use openvk\Web\Models\Repositories\Comments as CommentsRepo;
-use openvk\Web\Models\Entities\Messages\Chat;
 use openvk\VKAPI\Utils\Uploader;
 
 final class Photos extends VKAPIRequestHandler
@@ -56,17 +56,67 @@ final class Photos extends VKAPIRequestHandler
         return $imagePath;
     }
 
+    private function requireClubAdmin(int $groupId): Club
+    {
+        $club = (new Clubs())->get($groupId);
+        if (!$club || $club->isDeleted()) {
+            $this->fail(0o404, "Club not found");
+        } elseif ($club->isBanned()) {
+            $this->fail(15, "Access denied: this group is blocked");
+        } elseif (!$club->canBeModifiedBy($this->getUser())) {
+            $this->fail(200, "Access: Club can't be 'written' by user");
+        }
+        return $club;
+    }
+
+    private function assertUploadOwnership(?string $uploader): void
+    {
+        if ((int) $uploader !== $this->getUser()->getId()) {
+            $this->fail(15, "Access denied");
+        }
+    }
+
+    private function assertMessagePeerAccessible(int $peerId): void
+    {
+        if ($peerId === 0) {
+            return;
+        }
+
+        if ($peerId >= 2000000000) {
+            $chat = (new ChatsRepo())->getByChatId($peerId - 2000000000);
+            if (!$chat) {
+                $this->fail(14, "Chat not found");
+            } elseif (!$chat->isMember($this->getUser())) {
+                $this->fail(15, "Access denied");
+            }
+            return;
+        }
+
+        if ($peerId < 0) {
+            $club = (new Clubs())->get(abs($peerId));
+            if (!$club || $club->isDeleted()) {
+                $this->fail(0o404, "Club not found");
+            } elseif ($club->isBanned()) {
+                $this->fail(15, "Access denied: this group is blocked");
+            } elseif (!$club->canBeModifiedBy($this->getUser()) && !$club->canWriteMessage($this->getUser())) {
+                $this->fail(15, "Access denied");
+            }
+
+            return;
+        }
+
+        $user = (new UsersRepo())->get($peerId);
+        if (!$user || $user->isDeleted() || $user->isBanned()) {
+            $this->fail(15, "Access denied");
+        }
+    }
+
     public function getOwnerPhotoUploadServer(int $owner_id = 0): object
     {
         $this->requireUser();
 
         if ($owner_id < 0) {
-            $club = (new Clubs())->get(abs($owner_id));
-            if (!$club) {
-                $this->fail(0o404, "Club not found");
-            } elseif (!$club->canBeModifiedBy($this->getUser())) {
-                $this->fail(200, "Access: Club can't be 'written' by user");
-            }
+            $club = $this->requireClubAdmin(abs($owner_id));
         }
 
         return (object) [
@@ -78,14 +128,18 @@ final class Photos extends VKAPIRequestHandler
     {
         $this->requireUser();
         $imagePath = $this->getImagePath($photo, $hash, $uploader, $group);
-        if ($group == 0) {
-            $album = (new Albums())->getUserAvatarAlbum($this->getUser());
-        } else {
-            $club  = (new Clubs())->get((int) $group);
-            $album = (new Albums())->getClubAvatarAlbum($club);
-        }
+        $groupId   = (int) $group;
 
         try {
+            $this->assertUploadOwnership($uploader);
+
+            if ($groupId === 0) {
+                $album = (new Albums())->getUserAvatarAlbum($this->getUser());
+            } else {
+                $club  = $this->requireClubAdmin($groupId);
+                $album = (new Albums())->getClubAvatarAlbum($club);
+            }
+
             $avatar = new Photo();
             $avatar->setOwner($this->getUser()->getId());
             $avatar->setDescription("Profile photo");
@@ -139,16 +193,20 @@ final class Photos extends VKAPIRequestHandler
     {
         $this->requireUser();
         $imagePath = $this->getImagePath($photo, $hash, $uploader, $group);
-        if ($group_id != $group) {
-            $this->fail(8, "group_id doesn't match");
-        }
-
-        $album = null;
-        if ($group_id != 0) {
-            $album = (new Albums())->getUserWallAlbum($this->getUser());
-        }
+        $album     = null;
 
         try {
+            $this->assertUploadOwnership($uploader);
+
+            if ($group_id !== (int) $group) {
+                $this->fail(8, "group_id doesn't match");
+            }
+
+            if ($group_id !== 0) {
+                $this->requireClubAdmin(abs($group_id));
+                $album = (new Albums())->getUserWallAlbum($this->getUser());
+            }
+
             $photo = new Photo();
             $photo->setOwner($this->getUser()->getId());
             $photo->setCreated(time());
@@ -805,6 +863,16 @@ final class Photos extends VKAPIRequestHandler
     {
         $this->requireUser();
 
+        if ($group_id < 0) {
+            $this->fail(100, "Invalid group_id");
+        }
+
+        if ($group_id !== 0) {
+            $this->requireClubAdmin($group_id);
+        }
+
+        $this->assertMessagePeerAccessible($peer_id);
+
         return (object) [
             "upload_url" => $this->getPhotoUploadUrl("photo", $group_id),
         ];
@@ -816,6 +884,12 @@ final class Photos extends VKAPIRequestHandler
         $imagePath = (new Uploader())->getImagePath($photo, $hash, $uploader, $group);
 
         try {
+            $this->assertUploadOwnership($uploader);
+
+            if ((int) $group !== 0) {
+                $this->requireClubAdmin((int) $group);
+            }
+
             $photoObj = new Photo();
             $photoObj->setOwner($this->getUser()->getId());
             $photoObj->setCreated(time());
@@ -844,6 +918,25 @@ final class Photos extends VKAPIRequestHandler
 
         if ($chat_id <= 0) {
             $this->fail(100, "Invalid chat_id");
+        }
+
+        if ($chat_id > 2000000000) {
+            $chat_id -= 2000000000;
+        }
+
+        if ($group_id < 0) {
+            $this->fail(100, "Invalid group_id");
+        }
+
+        if ($group_id !== 0) {
+            $this->requireClubAdmin($group_id);
+        }
+
+        $chat = (new ChatsRepo())->getByChatId($chat_id);
+        if (!$chat) {
+            $this->fail(14, "Chat not found");
+        } elseif (!$chat->isMember($this->getUser())) {
+            $this->fail(15, "Access denied");
         }
 
         return (object) [
