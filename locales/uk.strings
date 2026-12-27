@@ -1037,6 +1037,9 @@
 "time_just_now" = "щойно";
 "time_exactly_five_minutes_ago" = "5 хвилин тому";
 "time_minutes_ago" = "$1 хвилину тому";
+"time_minutes_ago_one" = "$1 хвилину тому";
+"time_minutes_ago_few" = "$1 хвилини тому";
+"time_minutes_ago_other" = "$1 хвилин тому";
 "time_today" = "сьогодні";
 "time_yesterday" = "вчора";
 
