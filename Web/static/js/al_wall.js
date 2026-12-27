@@ -3749,7 +3749,7 @@ $(document).on('click', '#__sourceAttacher', (e) => {
         ev.target.classList.add('lagged')
 
         // Checking link
-        const __checkCopyrightLinkRes = await fetch(`/method/wall.checkCopyrightLink?auth_mechanism=roaming&link=${encodeURIComponent(source_value)}`)
+        const __checkCopyrightLinkRes = await fetch(window.OVKAPI.appendRoamingParams(`/method/wall.checkCopyrightLink?link=${encodeURIComponent(source_value)}`))
         const checkCopyrightLink = await __checkCopyrightLinkRes.json()
 
         if (checkCopyrightLink.error_code) {

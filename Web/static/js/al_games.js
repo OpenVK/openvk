@@ -117,7 +117,7 @@ async function handleVkApiRequest(event) {
     }
 
     let params      = toQueryString(event.data.params);
-    let apiResponse = await (await fetch("/method/" + method + "?auth_mechanism=roaming&" + params)).json();
+    let apiResponse = await (await fetch(window.OVKAPI.appendRoamingParams("/method/" + method + "?" + params))).json();
     if(typeof apiResponse.error_code !== "undefined") {
         event.source.postMessage({
             transaction: event.data.transaction,

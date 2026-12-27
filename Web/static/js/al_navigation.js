@@ -96,16 +96,16 @@ async function onSearchBoxInput(e) {
 
     switch (section) {
         case 'users':
-            results = await fetch(`/method/users.search?auth_mechanism=roaming&q=${encodeURIComponent(query)}&count=10&sort=4&fields=photo_50,status,nickname`)
+            results = await fetch(window.OVKAPI.appendRoamingParams(`/method/users.search?q=${encodeURIComponent(query)}&count=10&sort=4&fields=photo_50,status,nickname`))
             break
         case 'groups':
-            results = await fetch(`/method/groups.search?auth_mechanism=roaming&q=${encodeURIComponent(query)}&count=10&sort=4&fields=photo_50,description`)
+            results = await fetch(window.OVKAPI.appendRoamingParams(`/method/groups.search?q=${encodeURIComponent(query)}&count=10&sort=4&fields=photo_50,description`))
             break
         case 'videos':
-            results = await fetch(`/method/video.search?auth_mechanism=roaming&q=${encodeURIComponent(query)}&count=10&sort=4&extended=1`)
+            results = await fetch(window.OVKAPI.appendRoamingParams(`/method/video.search?q=${encodeURIComponent(query)}&count=10&sort=4&extended=1`))
             break
         case 'audios_playlists':
-            results = await fetch(`/method/audio.searchAlbums?auth_mechanism=roaming&query=${encodeURIComponent(query)}&limit=10`)
+            results = await fetch(window.OVKAPI.appendRoamingParams(`/method/audio.searchAlbums?query=${encodeURIComponent(query)}&limit=10`))
             break
     }
 

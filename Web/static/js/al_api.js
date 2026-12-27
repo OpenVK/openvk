@@ -82,6 +82,21 @@ const _pageLoaded = () => {
 };
 
 window.OVKAPI = new class {
+    get csrfToken() {
+        const meta = document.querySelector('meta[name="csrf"]');
+        return meta ? meta.getAttribute("value") : null;
+    }
+
+    appendRoamingParams(url) {
+        const target = new URL(url, window.location.href);
+        target.searchParams.set("auth_mechanism", "roaming");
+        const csrfToken = this.csrfToken;
+        if (csrfToken) {
+            target.searchParams.set("_csrf", csrfToken);
+        }
+        return target.pathname + target.search;
+    }
+
     async call(method, params = {}, return_exception = false, version = null) {
         if(!method) {
             return
@@ -105,6 +120,10 @@ window.OVKAPI = new class {
 
         if (window.openvk.current_id != 0) {
             __url_params.append("auth_mechanism", "roaming")
+            const csrfToken = this.csrfToken
+            if (csrfToken) {
+                __url_params.append("_csrf", csrfToken)
+            }
         }
 
         const url = `/method/${method}?${__url_params.toString()}`

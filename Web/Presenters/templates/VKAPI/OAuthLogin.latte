@@ -2,7 +2,8 @@
 <html>
 
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta charset="utf-8">
+    <meta n:ifset="$csrfToken" name="csrf" value="{$csrfToken}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{_2fa_code} - {$instance_name}</title>
     <link rel="stylesheet" href="/assets/packages/static/openvk/css/main-oauth.css">
