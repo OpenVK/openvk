@@ -353,7 +353,7 @@ final class Photos extends VKAPIRequestHandler
             $this->fail(15, "Access denied");
         }
 
-        if (!is_null($title) && !empty($title) && !ctype_space($title)) {
+        if (!is_null($title) && !is_empty_str($title) && !ctype_space($title)) {
             $album->setName($title);
         }
         if (!is_null($description)) {
@@ -577,7 +577,7 @@ final class Photos extends VKAPIRequestHandler
             $this->fail(21, "Access denied");
         }
 
-        if (!empty($caption)) {
+        if (!is_empty_str($caption)) {
             $photo->setDescription($caption);
             $changes += 1;
         }
@@ -684,7 +684,7 @@ final class Photos extends VKAPIRequestHandler
             $message = "";
         }
 
-        if (empty($message) && empty($attachments) && $sticker_id <= 0) {
+        if (is_empty_str($message) && empty($attachments) && $sticker_id <= 0) {
             $this->fail(100, "Required parameter 'message' missing.");
         }
 
@@ -841,7 +841,7 @@ final class Photos extends VKAPIRequestHandler
         $this->willExecuteWriteAction();
 
         $photoId = $pid ?: $photo_id;
-        $msg     = !empty($text) ? $text : $message;
+        $msg     = !is_empty_str($text) ? $text : $message;
 
         $photo = (new PhotosRepo())->getByOwnerAndVID($owner_id, $photoId);
         if (!$photo || $photo->isDeleted() || !$photo->canBeViewedBy($this->getUser())) {

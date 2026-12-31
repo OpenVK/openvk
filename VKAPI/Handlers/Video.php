@@ -384,8 +384,8 @@ final class Video extends VKAPIRequestHandler
             $text = "";
         }
 
-        $msg = !empty($message) ? $message : $text;
-        if (empty($msg) && empty($attachments) && $sticker_id <= 0) {
+        $msg = !is_empty_str($message) ? $message : $text;
+        if (is_empty_str($msg) && empty($attachments) && $sticker_id <= 0) {
             $this->fail(100, "Required parameter 'message' is missing");
         }
 

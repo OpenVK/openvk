@@ -67,7 +67,7 @@ final class NotesPresenter extends OpenVKPresenter
             exit;
         }
 
-        if (empty($this->postParam("html")) || empty($this->postParam("title"))) {
+        if (is_empty_str($this->postParam("html")) || is_empty_str($this->postParam("title"))) {
             header("HTTP/1.1 400 Bad Request");
             exit(tr("note_preview_empty_err"));
         }
@@ -92,7 +92,7 @@ final class NotesPresenter extends OpenVKPresenter
         }
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (empty($this->postParam("name"))) {
+            if (is_empty_str($this->postParam("name"))) {
                 $this->flashFail("err", tr("error"), tr("error_segmentation"));
             }
 
@@ -124,7 +124,7 @@ final class NotesPresenter extends OpenVKPresenter
         $this->template->note = $note;
 
         if ($_SERVER["REQUEST_METHOD"] === "POST") {
-            if (empty($this->postParam("name"))) {
+            if (is_empty_str($this->postParam("name"))) {
                 $this->flashFail("err", tr("error"), tr("error_segmentation"));
             }
 

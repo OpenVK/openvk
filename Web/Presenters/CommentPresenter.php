@@ -159,7 +159,7 @@ final class CommentPresenter extends OpenVKPresenter
             $cleanText = '';
         }
 
-        if (empty($cleanText) && sizeof($horizontal_attachments) < 1 && sizeof($vertical_attachments) < 1) {
+        if (is_empty_str($cleanText) && sizeof($horizontal_attachments) < 1 && sizeof($vertical_attachments) < 1) {
             $this->flashFail("err", tr("error_when_publishing_comment"), tr("error_comment_empty"), 0, $isAjax);
         }
 

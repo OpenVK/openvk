@@ -9,7 +9,7 @@
 {var $canBeDeleted = $post->canBeDeletedBy($thisUser)}
 {var $canBeArchived = $post->canBeArchivedBy($thisUser ?? NULL)}
 {var $wallOwner = $post->getWallOwner()}
-{if $post->isDeactivationMessage() && $post->getText()}
+{if $post->isDeactivationMessage() && !is_empty_str($post->getText())}
     {var $deac = "post_deact"}
 {else}
     {var $deac = "post_deact_silent"}
