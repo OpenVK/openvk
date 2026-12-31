@@ -178,7 +178,7 @@ class Playlist extends MediaCollection
 
     public function getDescriptionHTML(): ?string
     {
-        return htmlspecialchars($this->getRecord()->description, ENT_DISALLOWED | ENT_XHTML);
+        return htmlspecialchars($this->getRecord()->description ?? '', ENT_DISALLOWED | ENT_XHTML);
     }
 
     public function getListens()
